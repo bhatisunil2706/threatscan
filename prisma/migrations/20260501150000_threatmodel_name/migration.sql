@@ -1,0 +1,1 @@
+ALTER TABLE threat_models ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT 'Initial Analysis';

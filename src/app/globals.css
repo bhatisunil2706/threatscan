@@ -1,0 +1,249 @@
+@import "tailwindcss";
+
+/* ─── Design tokens ──────────────────────────────────────────────────────────
+   Custom properties used across the app.
+   ShadCN component library reads the --color-* variables via @theme inline.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* Base palette */
+  --background: #f8fafc;
+  --foreground: #0f172a;
+
+  /* Surface layers */
+  --bg-base:    #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-subtle:  #f1f5f9;
+
+  /* Borders */
+  --border:     #e2e8f0;
+
+  /* Text */
+  --text-primary:   #0f172a;
+  --text-secondary: #475569;
+  --text-muted:     #94a3b8;
+
+  /* ── ShadCN / Radix component tokens ────────────────────────────────────── */
+  --card:             #ffffff;
+  --card-foreground:  #0f172a;
+
+  --popover:            #ffffff;
+  --popover-foreground: #0f172a;
+
+  --primary:            #2563eb;
+  --primary-foreground: #ffffff;
+
+  --secondary:            #f1f5f9;
+  --secondary-foreground: #0f172a;
+
+  --muted:            #f1f5f9;
+  --muted-foreground: #64748b;
+
+  --accent:            #eff6ff;
+  --accent-foreground: #1d4ed8;
+
+  --destructive:            #ef4444;
+  --destructive-foreground: #ffffff;
+
+  --border-input: #e2e8f0;
+  --ring:         #93c5fd;
+
+  /* Risk palette — semantic colours usable in both modes */
+  --risk-critical-bg:   #fee2e2;
+  --risk-critical-text: #b91c1c;
+  --risk-critical-border: #fca5a5;
+
+  --risk-high-bg:   #ffedd5;
+  --risk-high-text: #9a3412;
+  --risk-high-border: #fdba74;
+
+  --risk-medium-bg:   #fefce8;
+  --risk-medium-text: #713f12;
+  --risk-medium-border: #fde047;
+
+  --risk-low-bg:   #dcfce7;
+  --risk-low-text: #14532d;
+  --risk-low-border: #86efac;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-card:             var(--card);
+  --color-card-foreground:  var(--card-foreground);
+
+  --color-popover:            var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-primary:            var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-secondary:            var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-muted:            var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-accent:            var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-destructive:            var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-border:  var(--border);
+  --color-input:   var(--border-input);
+  --color-ring:    var(--ring);
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* ─── Dark mode ──────────────────────────────────────────────────────────── */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0f172a;
+    --foreground: #f1f5f9;
+
+    --bg-base:    #0f172a;
+    --bg-surface: #1e293b;
+    --bg-subtle:  #334155;
+
+    --border:     #334155;
+
+    --text-primary:   #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted:     #64748b;
+
+    --card:             #1e293b;
+    --card-foreground:  #f1f5f9;
+
+    --popover:            #1e293b;
+    --popover-foreground: #f1f5f9;
+
+    --primary:            #3b82f6;
+    --primary-foreground: #ffffff;
+
+    --secondary:            #334155;
+    --secondary-foreground: #f1f5f9;
+
+    --muted:            #334155;
+    --muted-foreground: #94a3b8;
+
+    --accent:            #1e3a5f;
+    --accent-foreground: #93c5fd;
+
+    --destructive:            #dc2626;
+    --destructive-foreground: #ffffff;
+
+    --border-input: #475569;
+    --ring:         #3b82f6;
+
+    /* Risk palette — darker tints for dark mode */
+    --risk-critical-bg:   #450a0a;
+    --risk-critical-text: #fca5a5;
+    --risk-critical-border: #991b1b;
+
+    --risk-high-bg:   #431407;
+    --risk-high-text: #fdba74;
+    --risk-high-border: #9a3412;
+
+    --risk-medium-bg:   #422006;
+    --risk-medium-text: #fde047;
+    --risk-medium-border: #854d0e;
+
+    --risk-low-bg:   #052e16;
+    --risk-low-text: #86efac;
+    --risk-low-border: #166534;
+  }
+}
+
+.dark {
+  --background: #0f172a;
+  --foreground: #f1f5f9;
+
+  --bg-base:    #0f172a;
+  --bg-surface: #1e293b;
+  --bg-subtle:  #334155;
+
+  --border:     #334155;
+
+  --text-primary:   #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted:     #64748b;
+
+  --card:             #1e293b;
+  --card-foreground:  #f1f5f9;
+
+  --popover:            #1e293b;
+  --popover-foreground: #f1f5f9;
+
+  --primary:            #3b82f6;
+  --primary-foreground: #ffffff;
+
+  --secondary:            #334155;
+  --secondary-foreground: #f1f5f9;
+
+  --muted:            #334155;
+  --muted-foreground: #94a3b8;
+
+  --accent:            #1e3a5f;
+  --accent-foreground: #93c5fd;
+
+  --destructive:            #dc2626;
+  --destructive-foreground: #ffffff;
+
+  --border-input: #475569;
+  --ring:         #3b82f6;
+
+  --risk-critical-bg:   #450a0a;
+  --risk-critical-text: #fca5a5;
+  --risk-critical-border: #991b1b;
+
+  --risk-high-bg:   #431407;
+  --risk-high-text: #fdba74;
+  --risk-high-border: #9a3412;
+
+  --risk-medium-bg:   #422006;
+  --risk-medium-text: #fde047;
+  --risk-medium-border: #854d0e;
+
+  --risk-low-bg:   #052e16;
+  --risk-low-text: #86efac;
+  --risk-low-border: #166534;
+}
+
+/* ─── Base ───────────────────────────────────────────────────────────────── */
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* ─── Utility classes for semantic risk colours ──────────────────────────── */
+
+.risk-critical { background-color: var(--risk-critical-bg); color: var(--risk-critical-text); border-color: var(--risk-critical-border); }
+.risk-high     { background-color: var(--risk-high-bg);     color: var(--risk-high-text);     border-color: var(--risk-high-border); }
+.risk-medium   { background-color: var(--risk-medium-bg);   color: var(--risk-medium-text);   border-color: var(--risk-medium-border); }
+.risk-low      { background-color: var(--risk-low-bg);      color: var(--risk-low-text);      border-color: var(--risk-low-border); }
+
+/* ─── Form control base (dark-aware) ─────────────────────────────────────── */
+
+.form-control {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border-color: var(--border-input);
+  border-width: 1px;
+  border-radius: 0.375rem;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.875rem;
+  width: 100%;
+  outline: none;
+}
+
+.form-control:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--ring);
+}

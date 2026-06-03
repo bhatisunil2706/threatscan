@@ -1,0 +1,354 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum GlobalRole {
+  ADMIN
+  DEVELOPER
+  SECURITY_CHAMPION
+  POLICY_MANAGER
+  READONLY
+}
+
+enum UserScope {
+  ENTIRE_ORG      // Access to all projects in the organization
+  USERS_PROJECTS  // Access only to projects they own or are assigned to
+  CUSTOM          // Access to specific projects defined in UserProjectAccess
+}
+
+// User model
+model User {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  name          String?
+  password      String
+  globalRole    GlobalRole @default(DEVELOPER)
+  scope         UserScope  @default(USERS_PROJECTS)
+  mustChangePassword Boolean @default(false)
+  invitedById   String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  
+  // Relations
+  projects          Project[]
+  ownedProjects     Project[]         @relation("ProjectOwner")
+  comments          Comment[]
+  createdThreats    ThreatModel[]
+  watchedProjects   ProjectWatcher[]
+  assignedThreats   Threat[]          @relation("ThreatAssignee")
+  projectAccess     UserProjectAccess[]
+  tmChecks          TmCheck[]
+  diagrams          ProjectDiagram[]
+  standaloneDiagrams Diagram[]
+  
+  @@map("users")
+}
+
+// Project model
+model Project {
+  id                String   @id @default(cuid())
+  name              String
+  description       String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  // Project metadata
+  status            ProjectStatus @default(DRAFT)
+  businessCriticality String?
+  tags              String[]      @default([])
+  
+  // Foreign keys
+  creatorId         String
+  ownerId           String?  @map("owner_id")
+  
+  // Relations
+  creator           User     @relation(fields: [creatorId], references: [id])
+  owner             User?    @relation("ProjectOwner", fields: [ownerId], references: [id])
+  threatModels      ThreatModel[]
+  watchers          ProjectWatcher[]
+  customAccess      UserProjectAccess[]
+  integrations      Integration[]
+  tmChecks          TmCheck[]
+  diagrams          ProjectDiagram[]
+  
+  @@map("projects")
+}
+
+enum ProjectStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  ARCHIVED
+}
+
+model ProjectWatcher {
+  id        String   @id @default(cuid())
+  userId    String
+  projectId String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+  @@map("project_watchers")
+}
+
+// Explicit project access for users with CUSTOM scope
+model UserProjectAccess {
+  id        String   @id @default(cuid())
+  userId    String
+  projectId String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+  @@map("user_project_access")
+}
+
+// Threat Model - main entity for threat analysis
+model ThreatModel {
+  id                String   @id @default(cuid())
+  name              String   @default("Initial Analysis")
+  version           Int      @default(1)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  // System description
+  systemDescription String
+  architectureDiagram String?
+  dataFlowDiagram   String?
+  
+  // Technology stack
+  techStack         Json
+  dataClassification Json
+  userRoles         Json
+  externalDeps      Json
+  complianceReqs    Json
+  deploymentModel   Json
+  
+  // PRD / requirements document
+  prdContent        String?
+  prdFileName       String?
+
+  // Network topology: structured services + connections
+  networkTopology   Json?
+
+  // Auth mechanisms (e.g. JWT RS256, OAuth 2.0 PKCE, mTLS)
+  authMechanisms    Json?
+
+  // AI Analysis results
+  aiProvider        String?
+  trustBoundaries   Json?
+  strideAnalysis    Json?
+  analysisStatus    AnalysisStatus @default(PENDING)
+  
+  // Review workflow
+  reviewStatus      ReviewStatus @default(PENDING_REVIEW)
+  reviewNotes       String?
+  
+  // Foreign keys
+  projectId         String
+  createdById       String
+  
+  // Relations
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy         User     @relation(fields: [createdById], references: [id])
+  threats           Threat[]
+  comments          Comment[]
+  taggedDiagrams    Diagram[]
+  
+  @@map("threat_models")
+}
+
+enum AnalysisStatus {
+  PENDING
+  ANALYZING
+  COMPLETED
+  FAILED
+}
+
+enum ReviewStatus {
+  PENDING_REVIEW
+  IN_REVIEW
+  APPROVED
+  CHANGES_REQUESTED
+}
+
+// Individual threat identified by AI
+model Threat {
+  id                String   @id @default(cuid())
+  
+  title             String
+  description       String
+  strideCategory    StrideCategory
+  affectedComponent String
+  riskLevel         RiskLevel
+  likelihood        String
+  impact            String
+  
+  mitigation        String
+  mitigationStatus  MitigationStatus @default(OPEN)
+  mitigationNotes   String?
+
+  assigneeId        String?
+  assignee          User?    @relation("ThreatAssignee", fields: [assigneeId], references: [id])
+
+  isManual          Boolean  @default(false)
+
+  // Jira integration
+  jiraIssueKey      String?
+  jiraIssueUrl      String?
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  threatModelId     String
+  
+  threatModel       ThreatModel @relation(fields: [threatModelId], references: [id], onDelete: Cascade)
+  
+  @@map("threats")
+}
+
+// Integration connector config (per-project or global when projectId is null)
+model Integration {
+  id        String          @id @default(cuid())
+  projectId String?
+  type      IntegrationType
+  enabled   Boolean         @default(true)
+  settings  Json            @default("{}")
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  project   Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("integrations")
+}
+
+enum IntegrationType {
+  JIRA
+  SLACK
+  AI_PROVIDER
+  SSO
+  BITBUCKET
+}
+
+enum StrideCategory {
+  SPOOFING
+  TAMPERING
+  REPUDIATION
+  INFORMATION_DISCLOSURE
+  DENIAL_OF_SERVICE
+  ELEVATION_OF_PRIVILEGE
+}
+
+enum RiskLevel {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum MitigationStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  ACCEPTED
+}
+
+// TM Necessity Checker — stores AI verdict for a feature/change
+model TmCheck {
+  id          String        @id @default(cuid())
+  featureName String
+  description String
+  signals     String[]      @default([])
+  verdict     CheckVerdict
+  reasons     String[]      @default([])
+  riskSignals String[]      @default([])
+  suggestedCategories String[] @default([])
+  createdAt   DateTime      @default(now())
+
+  userId      String
+  projectId   String?
+
+  user        User          @relation(fields: [userId], references: [id])
+  project     Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("tm_checks")
+}
+
+enum CheckVerdict {
+  REQUIRED
+  RECOMMENDED
+  NOT_REQUIRED
+}
+
+// Comments for collaboration
+model Comment {
+  id              String   @id @default(cuid())
+  content         String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  userId          String
+  threatModelId   String
+  
+  user            User     @relation(fields: [userId], references: [id])
+  threatModel     ThreatModel @relation(fields: [threatModelId], references: [id], onDelete: Cascade)
+  
+  @@map("comments")
+}
+
+// Diagram Generator — AI-generated HLD / LLD / Sequence / ER / DFD diagrams
+model ProjectDiagram {
+  id          String   @id @default(cuid())
+  projectId   String
+  scope       String   // "project" | exact service name from topology
+  diagramType String   // "HLD" | "LLD" | "SEQUENCE" | "ER" | "DFD"
+  title       String
+  mermaidCode String
+  notes       String?
+  repoSlug    String?
+  branch      String?
+  createdAt   DateTime @default(now())
+  createdById String
+
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy   User     @relation(fields: [createdById], references: [id])
+
+  @@map("project_diagrams")
+}
+
+// Standalone Diagram — user-scoped, generated directly from a Bitbucket repo.
+// Not tied to any dashboard project.
+model Diagram {
+  id           String   @id @default(cuid())
+  diagramType  String   // "HLD" | "LLD" | "SEQUENCE" | "ER" | "DFD"
+  scope        String   // "repo" | a specific service/module name
+  title        String
+  mermaidCode  String
+  notes        String?
+  repoSlug     String
+  repoFullName String?
+  branch       String
+  contextFiles String[] @default([])
+  createdAt    DateTime @default(now())
+  createdById  String
+
+  // Optional tag to a threat model for cross-referencing
+  threatModelId String?
+
+  createdBy    User         @relation(fields: [createdById], references: [id])
+  threatModel  ThreatModel? @relation(fields: [threatModelId], references: [id], onDelete: SetNull)
+
+  @@map("diagrams")
+}

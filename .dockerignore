@@ -1,0 +1,21 @@
+.env
+.env.*
+!.env.example
+
+# Build artifacts
+.next
+node_modules
+
+# Dev tooling
+.git
+.gitignore
+*.md
+*.log
+
+# Test / CI
+coverage
+.nyc_output
+
+# OS
+.DS_Store
+Thumbs.db
