@@ -6,10 +6,10 @@ import { getAuthContext, canRunAnalysis, canAccessProject, projectIdForThreatMod
 import { rateLimit, getClientIp } from "@/lib/rate-limit"
 import {
   getBitbucketSettings,
-  scanRepository,
   listRepositoriesByProject,
   scanProjectComprehensive,
 } from "@/lib/integrations/bitbucket"
+import { resolveProvider, scanForDiagram } from "@/lib/integrations/repo-scan"
 import { runDiagramGeneration, runProjectDiagramSet } from "@/lib/ai/diagrams"
 import type { NextRequest } from "next/server"
 import type { DiagramType } from "@/lib/ai/diagram-types"
@@ -71,16 +71,18 @@ export async function GET(req: NextRequest) {
 
 // ─── POST /api/diagrams ───────────────────────────────────────────────────────
 // Two modes:
-//   1. Single-repo:  { diagramType, repoSlug, repoFullName?, branch? }
-//   2. Multi-repo:   { diagramType, projectKey, projectName? }
+//   1. Single-repo:  { diagramType, repoSlug, provider?, repoFullName?, branch? }
+//      repoSlug is a Bitbucket slug, GitHub owner/repo or GitLab group/project.
+//   2. Multi-repo:   { diagramType, projectKey, projectName? }   (Bitbucket only)
 //      Scans ALL repos in the Bitbucket project on their default branches.
 
 const generateSchema = z.union([
   // Single-repo mode
   z.object({
     diagramType: z.enum(["HLD", "LLD", "SEQUENCE", "ER", "DFD"]),
-    repoSlug: z.string().min(1).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "Invalid repository slug"),
-    repoFullName: z.string().optional(),
+    repoSlug: z.string().min(1).max(300),
+    provider: z.enum(["github", "gitlab", "bitbucket"]).optional(),
+    repoFullName: z.string().max(300).optional(),
     branch: z.string().min(1).max(200).default("main"),
     projectKey: z.undefined().optional(),
   }),
@@ -120,22 +122,20 @@ export async function POST(req: NextRequest) {
   const data = parsed.data
   const diagramType = data.diagramType as DiagramType
 
-  // Check Bitbucket is configured
-  const bbSettings = await getBitbucketSettings()
-  if (!bbSettings) {
-    return NextResponse.json(
-      {
-        error: "Bitbucket not configured.",
-        detail: "Go to Dashboard → Integrations and add your Bitbucket workspace, username, and App Password.",
-        code: "BITBUCKET_NOT_CONFIGURED",
-      },
-      { status: 404 }
-    )
-  }
-
   // ── Mode: Multi-repo (project) — generates HLD + DFD + LLD diagram set ────
   if (data.projectKey) {
     const { projectKey, projectName } = data
+    const bbSettings = await getBitbucketSettings()
+    if (!bbSettings) {
+      return NextResponse.json(
+        {
+          error: "Whole-project diagrams need Bitbucket.",
+          detail: "Pick a single repository instead, or add Bitbucket in Dashboard → Integrations.",
+          code: "BITBUCKET_NOT_CONFIGURED",
+        },
+        { status: 404 }
+      )
+    }
     const displayName = projectName ?? projectKey
 
     let repos
@@ -251,31 +251,22 @@ export async function POST(req: NextRequest) {
   }
 
   // ── Mode: Single-repo ────────────────────────────────────────────────────────
-  const { repoSlug, repoFullName, branch } = data as {
+  const { repoSlug, repoFullName, branch, provider } = data as {
     repoSlug: string
     repoFullName?: string
     branch: string
+    provider?: string
+  }
+  const resolved = await resolveProvider(provider, repoSlug)
+  if (!resolved.ok) {
+    return NextResponse.json({ error: resolved.error, code: resolved.code }, { status: resolved.status })
   }
 
-  let codeContext = ""
-  let contextFiles: string[] = []
-  let readmeContent: string | undefined
-
-  try {
-    const scanResult = await scanRepository(bbSettings, repoSlug, branch, true)
-    codeContext = scanResult.codeContext ?? ""
-    contextFiles = scanResult.contextFilesRead ?? []
-    readmeContent = scanResult.readmeContent
-  } catch (err: unknown) {
-    const msg = (err as Error).message ?? "Scan failed"
-    if (msg.includes("403") || msg.includes("401")) {
-      return NextResponse.json(
-        { error: "Bitbucket authentication failed. Check your username and App Password in Integrations." },
-        { status: 401 }
-      )
-    }
-    return NextResponse.json({ error: `Repository scan failed: ${msg}` }, { status: 500 })
-  }
+  const scanned = await scanForDiagram(resolved.provider, repoSlug, branch)
+  if (!scanned.ok) return NextResponse.json({ error: scanned.error }, { status: scanned.status })
+  const codeContext = scanned.scan.codeContext ?? ""
+  const contextFiles = scanned.scan.contextFilesRead ?? []
+  const readmeContent = scanned.scan.readmeContent
 
   if (!codeContext) {
     return NextResponse.json(

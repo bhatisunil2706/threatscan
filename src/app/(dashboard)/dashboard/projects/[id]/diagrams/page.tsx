@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useState, useRef, useCallback } from "react"
+import { useGitRepos } from "@/lib/ui/use-git-repos"
+import { GitRepoPicker } from "@/components/integrations/git-repo-picker"
 import { useParams, useRouter } from "next/navigation"
-import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import {
@@ -16,7 +17,6 @@ import {
   AlertTriangle,
   ChevronDown,
   Sparkles,
-  ExternalLink,
   FileText,
 } from "lucide-react"
 import { DIAGRAM_TYPE_LABELS, DIAGRAM_TYPE_DESCRIPTIONS } from "@/lib/ai/diagram-types"
@@ -49,11 +49,6 @@ type Project = {
   }>
 }
 
-type BitbucketRepo = {
-  slug: string
-  fullName: string
-  mainBranch: string
-}
 
 const DIAGRAM_TYPES: DiagramType[] = ["HLD", "LLD", "SEQUENCE", "ER", "DFD"]
 
@@ -129,10 +124,6 @@ export default function DiagramsPage() {
   // Project data
   const [project, setProject] = useState<Project | null>(null)
 
-  // Bitbucket repos
-  const [repos, setRepos] = useState<BitbucketRepo[]>([])
-  const [bbConfigured, setBbConfigured] = useState<boolean | null>(null)
-  const [bbError, setBbError] = useState("")
 
   // Saved diagrams
   const [savedDiagrams, setSavedDiagrams] = useState<SavedDiagram[]>([])
@@ -142,6 +133,12 @@ export default function DiagramsPage() {
   const [scope, setScope] = useState("project")
   const [selectedRepo, setSelectedRepo] = useState("")
   const [branch, setBranch] = useState("main")
+
+  // Connected Git host (auto-detected) and its repositories; preselect the first repo
+  const git = useGitRepos((repos) => {
+    setSelectedRepo(repos[0]?.slug ?? "")
+    setBranch(repos[0]?.mainBranch ?? "main")
+  })
   const [generating, setGenerating] = useState(false)
   const [genError, setGenError] = useState("")
   const [contextFilesRead, setContextFilesRead] = useState<string[]>([])
@@ -175,30 +172,6 @@ export default function DiagramsPage() {
       .catch(() => {})
   }, [projectId])
 
-  // ── Load Bitbucket repos ──
-  useEffect(() => {
-    fetch("/api/integrations/bitbucket/repos")
-      .then((r) => {
-        if (r.status === 404) { setBbConfigured(false); return null }
-        setBbConfigured(true)
-        return r.json()
-      })
-      .then((d) => {
-        if (!d) return
-        const list: BitbucketRepo[] = (d.repos ?? []).map((r: { slug: string; fullName: string; mainBranch: string }) => ({
-          slug: r.slug,
-          fullName: r.fullName,
-          mainBranch: r.mainBranch || "main",
-        }))
-        setRepos(list)
-        if (list.length > 0) {
-          setSelectedRepo(list[0].slug)
-          setBranch(list[0].mainBranch)
-        }
-      })
-      .catch(() => { setBbConfigured(false); setBbError("Failed to connect to Bitbucket. Check your integration settings.") })
-  }, [])
-
   // ── Load saved diagrams ──
   const loadDiagrams = useCallback(() => {
     fetch(`/api/projects/${projectId}/diagrams`)
@@ -224,15 +197,10 @@ export default function DiagramsPage() {
       const res = await fetch(`/api/projects/${projectId}/diagrams`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ diagramType, scope, repoSlug: selectedRepo, branch }),
+        body: JSON.stringify({ diagramType, scope, repoSlug: selectedRepo, branch, provider: git.provider }),
       })
       const data = await res.json()
-      if (!res.ok) {
-        if (data.code === "BITBUCKET_NOT_CONFIGURED") {
-          setBbConfigured(false)
-        }
-        throw new Error(data.error || "Generation failed")
-      }
+      if (!res.ok) throw new Error(data.error || "Generation failed")
       setCurrentDiagram(data.diagram)
       setContextFilesRead(data.contextFilesRead ?? [])
       loadDiagrams()
@@ -411,58 +379,13 @@ ${diagram.notes ? `> **Notes:** ${diagram.notes}` : ""}
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-slate-700">Repository</label>
 
-                  {bbConfigured === false && (
-                    <div className="rounded-md bg-red-50 border border-red-200 p-3 space-y-2">
-                      <p className="text-xs text-red-700 font-medium flex items-start gap-1.5">
-                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                        Bitbucket not configured
-                      </p>
-                      <p className="text-xs text-red-600">
-                        {bbError || "Add your Bitbucket workspace, username, and App Password in Integrations to enable diagram generation."}
-                      </p>
-                      <Link href="/dashboard/integrations">
-                        <button className="inline-flex items-center gap-1 text-xs font-medium text-red-700 underline">
-                          Go to Integrations <ExternalLink className="h-3 w-3" />
-                        </button>
-                      </Link>
-                    </div>
-                  )}
-
-                  {bbConfigured === true && (
-                    <>
-                      <div className="relative">
-                        <select
-                          value={selectedRepo}
-                          onChange={(e) => {
-                            setSelectedRepo(e.target.value)
-                            const repo = repos.find((r) => r.slug === e.target.value)
-                            if (repo) setBranch(repo.mainBranch)
-                          }}
-                          className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 appearance-none pr-8"
-                        >
-                          {repos.map((r) => (
-                            <option key={r.slug} value={r.slug}>{r.fullName}</option>
-                          ))}
-                        </select>
-                        <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <GitBranch className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                        <input
-                          value={branch}
-                          onChange={(e) => setBranch(e.target.value)}
-                          placeholder="main"
-                          className="flex-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                        />
-                      </div>
-                    </>
-                  )}
-
-                  {bbConfigured === null && (
-                    <div className="flex items-center gap-2 text-xs text-slate-400 py-1">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking Bitbucket…
-                    </div>
-                  )}
+                  <GitRepoPicker
+                    git={git}
+                    selectedRepo={selectedRepo}
+                    onSelectRepo={(slug, defaultBranch) => { setSelectedRepo(slug); setBranch(defaultBranch) }}
+                    branch={branch}
+                    onBranchChange={setBranch}
+                  />
                 </div>
 
                 {/* Error */}
@@ -477,7 +400,7 @@ ${diagram.notes ? `> **Notes:** ${diagram.notes}` : ""}
                 <Button
                   className="w-full bg-teal-600 hover:bg-teal-700 text-white"
                   onClick={handleGenerate}
-                  disabled={generating || !selectedRepo || bbConfigured !== true}
+                  disabled={generating || !selectedRepo || git.status !== "ready"}
                 >
                   {generating ? (
                     <>

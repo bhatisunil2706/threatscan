@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useState, useRef, useCallback } from "react"
+import { useGitRepos } from "@/lib/ui/use-git-repos"
+import { GitProviderTabs } from "@/components/integrations/git-repo-picker"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import {
@@ -40,7 +42,7 @@ type BitbucketProject = {
 type BitbucketRepo = {
   slug: string
   fullName: string
-  description: string
+  description?: string
   mainBranch: string
 }
 
@@ -494,17 +496,15 @@ export default function DiagramsPage() {
   const [globalRole, setGlobalRole] = useState<string | null>(null)
   const [roleLoading, setRoleLoading] = useState(true)
 
-  // Bitbucket state
-  const [bbConfigured, setBbConfigured] = useState<boolean | null>(null)
-  const [bbLoading, setBbLoading] = useState(true)
-  const [bbError, setBbError] = useState("")
+  // Connected Git host (auto-detected: GitHub, GitLab or Bitbucket) and its repositories
+  const git = useGitRepos()
+  const isBitbucket = git.provider === "bitbucket"
 
-  // Projects
+  // Bitbucket projects (whole-project mode is Bitbucket only)
   const [projects, setProjects] = useState<BitbucketProject[]>([])
   const [selectedProjectKey, setSelectedProjectKey] = useState("")
 
   // Repos
-  const [allRepos, setAllRepos] = useState<BitbucketRepo[]>([])
   const [projectRepos, setProjectRepos] = useState<BitbucketRepo[]>([])
   const [reposLoading, setReposLoading] = useState(false)
   const [selectedRepoSlug, setSelectedRepoSlug] = useState("")
@@ -560,33 +560,22 @@ export default function DiagramsPage() {
       .finally(() => setRoleLoading(false))
   }, [])
 
-  // ── Fetch projects + all repos on load ──
+  // ── Fetch Bitbucket projects when Bitbucket is the selected host ──
   useEffect(() => {
-    Promise.all([
-      fetch("/api/integrations/bitbucket/projects").then((r) => {
-        if (r.status === 404) return { projects: [] }
-        setBbConfigured(true)
-        return r.json()
-      }),
-      fetch("/api/integrations/bitbucket/repos").then((r) => {
-        if (r.status === 404) { setBbConfigured(false); return { repos: [] } }
-        setBbConfigured(true)
-        return r.json()
-      }),
-    ])
-      .then(([pData, rData]) => {
-        setProjects(pData.projects ?? [])
-        const repos: BitbucketRepo[] = (rData.repos ?? []).map((r: BitbucketRepo) => ({
-          slug: r.slug,
-          fullName: r.fullName,
-          description: r.description,
-          mainBranch: r.mainBranch || "main",
-        }))
-        setAllRepos(repos)
-      })
-      .catch(() => { setBbConfigured(false); setBbError("Failed to connect to Bitbucket.") })
-      .finally(() => setBbLoading(false))
-  }, [])
+    if (!isBitbucket) return
+    let cancelled = false
+    fetch("/api/integrations/bitbucket/projects")
+      .then((r) => (r.ok ? r.json() : { projects: [] }))
+      .then((d) => { if (!cancelled) setProjects(d.projects ?? []) })
+      .catch(() => { if (!cancelled) setProjects([]) })
+    return () => { cancelled = true }
+  }, [isBitbucket])
+
+  const switchProvider = () => {
+    setSelectedProjectKey("")
+    setSelectedRepoSlug("")
+    setProjectRepos([])
+  }
 
   // ── When project is selected, fetch repos for that project ──
   useEffect(() => {
@@ -647,10 +636,10 @@ export default function DiagramsPage() {
         const project = projects.find((p) => p.key === selectedProjectKey)
         body = { diagramType, projectKey: selectedProjectKey, projectName: project?.name ?? selectedProjectKey }
       } else {
-        const repoList = selectedProjectKey ? projectRepos : allRepos
-        const repo = repoList.find((r) => r.slug === selectedRepoSlug)
+        const repo = repoPickerList.find((r) => r.slug === selectedRepoSlug)
         body = {
           diagramType,
+          provider: git.provider,
           repoSlug: selectedRepoSlug,
           repoFullName: repo?.fullName ?? selectedRepoSlug,
           branch: branch || repo?.mainBranch || "main",
@@ -663,10 +652,7 @@ export default function DiagramsPage() {
         body: JSON.stringify(body),
       })
       const data = await res.json()
-      if (!res.ok) {
-        if (data.code === "BITBUCKET_NOT_CONFIGURED") setBbConfigured(false)
-        throw new Error(data.error || "Generation failed")
-      }
+      if (!res.ok) throw new Error(data.error || "Generation failed")
 
       // Project mode returns { diagrams: [...3], scanStats }
       // Single-repo mode returns { diagram }
@@ -797,9 +783,9 @@ export default function DiagramsPage() {
   const activeDiagram = viewingDiagram ?? currentDiagram
   const activeDiagramSetItem = currentDiagramSet?.[activeDiagramSetIdx] ?? null
   const hasAccess = globalRole ? ["ADMIN", "POLICY_MANAGER", "SECURITY_CHAMPION"].includes(globalRole) : false
-  const repoPickerList = selectedProjectKey ? projectRepos : allRepos
+  const repoPickerList: BitbucketRepo[] = isBitbucket && selectedProjectKey ? projectRepos : git.repos
   const canGenerate =
-    bbConfigured === true &&
+    git.status === "ready" &&
     !generating &&
     ((!!selectedProjectKey && !selectedRepoSlug) || !!selectedRepoSlug)
   const isProjectMode = !!selectedProjectKey && !selectedRepoSlug
@@ -920,7 +906,7 @@ export default function DiagramsPage() {
             Diagram Generator
           </h2>
           <p className="text-slate-500 mt-1 text-sm">
-            Select a Bitbucket project or repository. AI reads the codebase to generate accurate architecture diagrams.
+            Select a repository from GitHub, GitLab or Bitbucket. AI reads the codebase to generate accurate architecture diagrams.
           </p>
         </div>
 
@@ -964,14 +950,14 @@ export default function DiagramsPage() {
               {leftTab === "generate" && (
                 <CardContent className="space-y-4 pt-4">
 
-                  {bbConfigured === false && (
+                  {git.status === "none" && (
                     <div className="rounded-md bg-red-50 border border-red-200 p-3 space-y-2">
                       <p className="text-xs text-red-700 font-medium flex items-start gap-1.5">
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                        Bitbucket not configured
+                        No Git host connected
                       </p>
                       <p className="text-xs text-red-600">
-                        {bbError || "Add your Bitbucket workspace credentials in Integrations to start generating diagrams."}
+                        Connect GitHub, GitLab or Bitbucket in Integrations to start generating diagrams.
                       </p>
                       <Link href="/dashboard/integrations">
                         <button className="inline-flex items-center gap-1 text-xs font-medium text-red-700 underline">
@@ -981,15 +967,30 @@ export default function DiagramsPage() {
                     </div>
                   )}
 
-                  {bbLoading && (
+                  {git.status === "loading" && (
                     <div className="flex items-center gap-2 text-xs text-slate-400 py-2">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading Bitbucket data…
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Detecting connected Git hosts…
                     </div>
                   )}
 
-                  {bbConfigured === true && !bbLoading && (
+                  {(git.status === "ready" || git.status === "error") && (
+                    <>
+                      <GitProviderTabs git={git} onChange={switchProvider} />
+
+                      {git.status === "error" && (
+                        <div className="rounded-md bg-red-50 border border-red-200 p-3 text-xs text-red-700">
+                          <AlertTriangle className="inline h-3.5 w-3.5 mr-1" />
+                          {git.error}{" "}
+                          <Link href="/dashboard/integrations" className="underline">Check Integrations</Link>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {git.status === "ready" && (
                     <>
                       {/* Bitbucket Project (optional) */}
+                      {isBitbucket && (
                       <div className="space-y-1.5">
                         <label className="text-xs font-medium text-slate-700 flex items-center gap-1.5">
                           <FolderOpen className="h-3.5 w-3.5 text-slate-400" />
@@ -1020,6 +1021,7 @@ export default function DiagramsPage() {
                           </div>
                         )}
                       </div>
+                      )}
 
                       {selectedProjectKey && !selectedRepoSlug && (
                         <div className="rounded-md bg-teal-50 border border-teal-200 p-2.5 text-xs text-teal-700">
@@ -1041,7 +1043,7 @@ export default function DiagramsPage() {
                           }
                         </label>
 
-                        {reposLoading ? (
+                        {reposLoading || git.reposLoading ? (
                           <div className="flex items-center gap-2 text-xs text-slate-400 py-1">
                             <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading repositories…
                           </div>
@@ -1158,7 +1160,7 @@ export default function DiagramsPage() {
                     <p className="text-xs text-slate-400 text-center">
                       {isProjectMode
                         ? "Reading all repositories in this project, then calling AI. May take 30–60 seconds."
-                        : "Reading route files, models, and middleware from Bitbucket, then calling AI. Takes 15–30 seconds."}
+                        : "Reading route files, models, and middleware from the repository, then calling AI. Takes 15–30 seconds."}
                     </p>
                   )}
 
@@ -1389,9 +1391,9 @@ export default function DiagramsPage() {
                   <FileText className="h-12 w-12 mx-auto mb-4 opacity-20" />
                   <p className="text-base font-medium text-slate-500 mb-1">No diagram yet</p>
                   <p className="text-sm">
-                    {bbConfigured === false
-                      ? "Configure Bitbucket first, then select a project or repository."
-                      : "Select a Bitbucket project or repository, choose a diagram type, then click Generate."}
+                    {git.status === "none"
+                      ? "Connect GitHub, GitLab or Bitbucket in Integrations first, then select a repository."
+                      : "Select a repository, choose a diagram type, then click Generate."}
                   </p>
                   {savedDiagrams.length > 0 && (
                     <p className="text-sm mt-2 text-slate-400">Or click a previous diagram on the left to view it.</p>
