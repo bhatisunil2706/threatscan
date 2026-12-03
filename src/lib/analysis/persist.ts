@@ -13,6 +13,7 @@ import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import type { AnalysisResult, AnalysisThreat } from "@/lib/analysis/engine"
 import { systemRiskScore } from "@/lib/analysis/risk"
+import { complianceTagsFor } from "@/lib/analysis/compliance"
 
 export type ExistingThreat = {
   id: string
@@ -77,6 +78,7 @@ function threatData(t: AnalysisThreat) {
     capecIds: t.capecIds,
     references: t.references as unknown as Prisma.InputJsonValue,
     riskScore: t.riskScore,
+    complianceTags: complianceTagsFor(t),
   }
 }
 

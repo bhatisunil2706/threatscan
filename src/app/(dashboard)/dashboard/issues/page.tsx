@@ -37,6 +37,8 @@ type FilterMeta = {
   riskLevels:         { value: string; count: number }[]
   strideCategories:   { value: string; count: number }[]
   mitigationStatuses: { value: string; count: number }[]
+  frameworks?:        { value: string; count: number }[]
+  compliance?:        { value: string; label: string; count: number }[]
   projects:           { id: string; name: string }[]
   threatModels:       { id: string; name: string; projectId: string }[]
 }
@@ -48,7 +50,11 @@ type ActiveFilters = {
   projectId:        string[]
   threatModelId:    string[]
   assigneeId:       string
+  framework:        string[]
+  compliance:       string[]
 }
+
+const FRAMEWORK_LABELS: Record<string, string> = { STRIDE: "Application security", LINDDUN: "Privacy", AI: "AI security" }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -111,7 +117,8 @@ function toggle(arr: string[], val: string) {
 
 function totalFiltersActive(f: ActiveFilters) {
   return f.riskLevel.length + f.strideCategory.length +
-    f.mitigationStatus.length + f.projectId.length + f.threatModelId.length + (f.assigneeId ? 1 : 0)
+    f.mitigationStatus.length + f.projectId.length + f.threatModelId.length + (f.assigneeId ? 1 : 0) +
+    f.framework.length + f.compliance.length
 }
 
 // ── Sub-components ────────────────────────────────────────────────────────────
@@ -362,6 +369,8 @@ export default function IssuesPage() {
       projectId: [],
       threatModelId: [],
       assigneeId: "",
+      framework: [],
+      compliance: searchParams.getAll("compliance"),
     }
   })
 
@@ -384,6 +393,8 @@ export default function IssuesPage() {
       filters.projectId.forEach((v) => params.append("projectId", v))
       filters.threatModelId.forEach((v) => params.append("threatModelId", v))
       if (filters.assigneeId) params.set("assigneeId", filters.assigneeId)
+      filters.framework.forEach((v) => params.append("framework", v))
+      filters.compliance.forEach((v) => params.append("compliance", v))
       params.set("sortBy", sortBy)
       params.set("sortDir", sortDir)
       params.set("page", String(page))
@@ -418,6 +429,7 @@ export default function IssuesPage() {
 
   const clearFilters = () => setFilters({
     riskLevel: [], strideCategory: [], mitigationStatus: [], projectId: [], threatModelId: [], assigneeId: "",
+    framework: [], compliance: [],
   })
 
   const toggleAll = () => {
@@ -504,6 +516,32 @@ export default function IssuesPage() {
             ))}
           </FilterSection>
 
+          {(filterMeta?.frameworks?.length ?? 0) > 1 && (
+            <FilterSection title="Engine" defaultOpen={false}>
+              {filterMeta!.frameworks!.map((fw) => (
+                <FilterCheckbox key={fw.value}
+                  label={FRAMEWORK_LABELS[fw.value] ?? fw.value}
+                  count={fw.count}
+                  checked={filters.framework.includes(fw.value)}
+                  onChange={() => setFilters((f) => ({ ...f, framework: toggle(f.framework, fw.value) }))}
+                />
+              ))}
+            </FilterSection>
+          )}
+
+          {(filterMeta?.compliance?.length ?? 0) > 0 && (
+            <FilterSection title="Compliance" defaultOpen={filters.compliance.length > 0}>
+              {filterMeta!.compliance!.map((c) => (
+                <FilterCheckbox key={c.value}
+                  label={c.label}
+                  count={c.count}
+                  checked={filters.compliance.includes(c.value)}
+                  onChange={() => setFilters((f) => ({ ...f, compliance: toggle(f.compliance, c.value) }))}
+                />
+              ))}
+            </FilterSection>
+          )}
+
           <FilterSection title="Status" defaultOpen={false}>
             {sortedStatuses.map((s) => (
               <FilterCheckbox key={s.value}
@@ -574,6 +612,14 @@ export default function IssuesPage() {
                 {filters.strideCategory.map((v) => (
                   <Chip key={v} label={STRIDE_LABELS[v] ?? v}
                     onRemove={() => setFilters((f) => ({ ...f, strideCategory: f.strideCategory.filter((x) => x !== v) }))} />
+                ))}
+                {filters.framework.map((v) => (
+                  <Chip key={`fw-${v}`} label={FRAMEWORK_LABELS[v] ?? v}
+                    onRemove={() => setFilters((f) => ({ ...f, framework: f.framework.filter((x) => x !== v) }))} />
+                ))}
+                {filters.compliance.map((v) => (
+                  <Chip key={`c-${v}`} label={filterMeta?.compliance?.find((c) => c.value === v)?.label ?? v}
+                    onRemove={() => setFilters((f) => ({ ...f, compliance: f.compliance.filter((x) => x !== v) }))} />
                 ))}
                 {filters.mitigationStatus.map((v) => (
                   <Chip key={v} label={STATUS_LABELS[v] ?? v}

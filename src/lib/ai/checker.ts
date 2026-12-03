@@ -1,6 +1,7 @@
 import OpenAI from "openai"
 import Anthropic from "@anthropic-ai/sdk"
 import { resolveAIProvider } from "@/lib/ai/resolve-provider"
+import { generateJson } from "@/lib/analysis/llm"
 
 // Note: TLS verification is handled at the Docker/OS level via NODE_EXTRA_CA_CERTS.
 
@@ -151,5 +152,6 @@ export async function runCheckerAI(input: CheckerInput): Promise<CheckerResult> 
   if (provider === "anthropic")      return callAnthropic(prompt, apiKey, model)
   if (provider === "github-copilot") return callGitHubCopilot(prompt, apiKey, model)
 
-  throw new Error("Unsupported AI provider: " + provider)
+  // Ollama, OpenAI-compatible servers, Bedrock
+  return (await generateJson({ prompt, maxTokens: 1024 })) as CheckerResult
 }

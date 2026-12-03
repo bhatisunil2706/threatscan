@@ -16,6 +16,8 @@ export type BitbucketSettings = {
   username: string
   appPassword: string
   workspace: string
+  /** Shared secret for repository webhooks (PR checks, drift alerts) */
+  webhookSecret?: string
 }
 
 export type BitbucketRepo = {
@@ -77,7 +79,7 @@ export async function getBitbucketSettings(): Promise<BitbucketSettings | null> 
   if (!row?.settings) return null
   const s = row.settings as Record<string, string>
   if (!s.username || !s.appPassword || !s.workspace) return null
-  return { username: s.username, appPassword: s.appPassword, workspace: s.workspace }
+  return { username: s.username, appPassword: s.appPassword, workspace: s.workspace, webhookSecret: s.webhookSecret || undefined }
 }
 
 // ─── Bitbucket API helpers ────────────────────────────────────────────────────

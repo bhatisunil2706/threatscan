@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
-import type { Prisma } from "@prisma/client"
+import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { getAuthContext, canAccessProject, isReadOnly } from "@/lib/auth/rbac"
 import { dfdSchema, layout, type Dfd } from "@/lib/analysis/dfd"
@@ -76,6 +76,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     data: {
       dfd: dfd as unknown as Prisma.InputJsonValue,
       dfdConfirmedAt: parsed.data.confirm ? new Date() : null,
+      // Re-confirming the diagram after an architecture-drift alert clears it
+      ...(parsed.data.confirm ? { staleSince: null, driftSummary: Prisma.DbNull } : {}),
       ...(parsed.data.engines ? { engines: frameworksFrom(parsed.data.engines) } : {}),
     },
     select: { dfdConfirmedAt: true, engines: true },

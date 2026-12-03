@@ -18,11 +18,38 @@ const slackSettingsSchema = z.object({
   webhookUrl: z.string().url().max(500),
 })
 
-const aiProviderSettingsSchema = z.object({
-  provider: z.enum(["openai", "anthropic", "github-copilot"]),
-  apiKey:   z.string().min(1).max(500),
-  model:    z.string().max(100).optional(),
-})
+const KEYLESS_AI = ["ollama", "openai-compatible", "bedrock"]
+
+const aiProviderSettingsSchema = z
+  .object({
+    provider: z.enum(["openai", "anthropic", "github-copilot", "ollama", "openai-compatible", "bedrock"]),
+    apiKey:   z.string().max(500).optional().default(""),
+    model:    z.string().max(200).optional(),
+    baseURL:  z.string().url().max(300).optional().or(z.literal("")),   // Ollama / OpenAI-compatible endpoint
+    region:   z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/).optional().or(z.literal("")), // Bedrock, e.g. us-east-1
+  })
+  .superRefine((s, ctx) => {
+    if (!KEYLESS_AI.includes(s.provider) && !s.apiKey) ctx.addIssue({ code: "custom", message: "API key is required" })
+    if ((s.provider === "openai-compatible" || s.provider === "ollama") && !s.baseURL && s.provider !== "ollama") {
+      ctx.addIssue({ code: "custom", message: "Endpoint URL is required" })
+    }
+    if ((s.provider === "openai-compatible" || s.provider === "bedrock") && !s.model) {
+      ctx.addIssue({ code: "custom", message: "Model is required for this provider" })
+    }
+    if (s.baseURL) {
+      // Self-hosted model servers often live on private networks, so private
+      // addresses are allowed here (admin-only setting); cloud metadata is not.
+      try {
+        const u = new URL(s.baseURL)
+        if (!["http:", "https:"].includes(u.protocol)) ctx.addIssue({ code: "custom", message: "Endpoint must be http(s)" })
+        if (/^(169\.254\.|0\.)/.test(u.hostname) || /^metadata(\.google\.internal)?$/i.test(u.hostname)) {
+          ctx.addIssue({ code: "custom", message: "That endpoint address is not allowed" })
+        }
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Invalid endpoint URL" })
+      }
+    }
+  })
 
 const ssoSettingsSchema = z.object({
   provider:     z.enum(["google", "okta", "azure-ad", "oidc"]),
@@ -36,6 +63,7 @@ const bitbucketSettingsSchema = z.object({
   workspace:   z.string().min(1).max(200),
   username:    z.string().min(1).max(200),
   appPassword: z.string().min(1).max(500),
+  webhookSecret: z.string().max(200).optional(),
 })
 
 const githubSettingsSchema = z.object({
@@ -57,7 +85,7 @@ const SECRET_FIELDS: Record<string, string[]> = {
   JIRA: ["apiToken"],
   AI_PROVIDER: ["apiKey"],
   SSO: ["clientSecret"],
-  BITBUCKET: ["appPassword"],
+  BITBUCKET: ["appPassword", "webhookSecret"],
   GITHUB: ["token", "webhookSecret"],
   GITLAB: ["token", "webhookSecret"],
 }
@@ -123,7 +151,11 @@ function maskSettings(type: string, settings: Record<string, string>): Record<st
     return { ...settings, clientSecret: settings.clientSecret ? "••••••••" : "" }
   }
   if (type === "BITBUCKET") {
-    return { ...settings, appPassword: settings.appPassword ? "••••••••" : "" }
+    return {
+      ...settings,
+      appPassword: settings.appPassword ? MASK : "",
+      ...(settings.webhookSecret ? { webhookSecret: MASK } : {}),
+    }
   }
   return settings
 }

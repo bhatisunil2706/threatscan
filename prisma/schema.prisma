@@ -77,6 +77,7 @@ model Project {
   integrations      Integration[]
   tmChecks          TmCheck[]
   diagrams          ProjectDiagram[]
+  repositories      ProjectRepository[]
   
   @@map("projects")
 }
@@ -153,6 +154,10 @@ model ThreatModel {
   engines           String[] @default(["STRIDE"])
   riskScore         Int?
 
+  // Set when a linked repository's architecture changes after this model was analysed
+  staleSince        DateTime?
+  driftSummary      Json?
+
   // AI Analysis results
   aiProvider        String?
   trustBoundaries   Json?
@@ -173,6 +178,7 @@ model ThreatModel {
   threats           Threat[]
   comments          Comment[]
   taggedDiagrams    Diagram[]
+  repositories      ProjectRepository[]
   
   @@map("threat_models")
 }
@@ -214,6 +220,7 @@ model Threat {
   capecIds          String[] @default([])
   references        Json?                          // other refs, e.g. OWASP, MITRE ATLAS
   riskScore         Int?                           // likelihood x impact, 1-9
+  complianceTags    String[] @default([])          // e.g. "PCI-DSS:Req 8" (src/lib/analysis/compliance.ts)
 
   mitigation        String
   mitigationStatus  MitigationStatus @default(OPEN)
@@ -373,4 +380,47 @@ model Diagram {
   threatModel  ThreatModel? @relation(fields: [threatModelId], references: [id], onDelete: SetNull)
 
   @@map("diagrams")
+}
+
+// A Git repository linked to a project, for pull-request checks and drift alerts
+model ProjectRepository {
+  id             String    @id @default(cuid())
+  projectId      String
+  provider       String    // "github" | "gitlab" | "bitbucket"
+  repo           String    // owner/repo, group/project or Bitbucket slug
+  defaultBranch  String    @default("main")
+  threatModelId  String?   // model to mark stale on drift
+  prChecks       Boolean   @default(true)
+  lastScan       Json?     // architecture snapshot used for drift comparison
+  lastScannedAt  DateTime?
+  createdAt      DateTime  @default(now())
+  createdById    String
+
+  project        Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  threatModel    ThreatModel? @relation(fields: [threatModelId], references: [id], onDelete: SetNull)
+  checks         PrCheck[]
+
+  @@unique([projectId, provider, repo])
+  @@index([provider, repo])
+  @@map("project_repositories")
+}
+
+// Result of checking one pull request revision
+model PrCheck {
+  id            String   @id @default(cuid())
+  repositoryId  String
+  prNumber      Int
+  headSha       String
+  title         String
+  url           String?
+  verdict       String   // REQUIRED | RECOMMENDED | NOT_REQUIRED
+  reasons       String[] @default([])
+  signals       String[] @default([])
+  commentUrl    String?
+  createdAt     DateTime @default(now())
+
+  repository    ProjectRepository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@unique([repositoryId, prNumber, headSha])
+  @@map("pr_checks")
 }

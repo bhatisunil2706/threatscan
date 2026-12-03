@@ -379,13 +379,11 @@ export function buildDraftDfd(input: DraftInput): Dfd {
 
 /** Simple column layout by zone, used for drafts and imports without positions. */
 export function layout(dfd: Dfd): Dfd {
-  const zoneOrder = ["untrusted", "semi", "trusted"]
+  // Left to right: users on the internet, edge, internal, then third parties on the far right
+  const rank = (z: DfdZone) =>
+    z.id === "zone-third-party" || /third[- ]part/i.test(z.name) ? 3 : { untrusted: 0, semi: 1, trusted: 2 }[z.trust]
   const columns = new Map<string, number>()
-  const zonesSorted = [...dfd.zones].sort(
-    (a, b) =>
-      zoneOrder.indexOf(a.trust) - zoneOrder.indexOf(b.trust) ||
-      (a.id === "zone-third-party" ? 1 : 0) - (b.id === "zone-third-party" ? 1 : 0)
-  )
+  const zonesSorted = [...dfd.zones].sort((a, b) => rank(a) - rank(b))
   zonesSorted.forEach((z, i) => columns.set(z.id, i))
   const rowCount = new Map<string, number>()
   return {
