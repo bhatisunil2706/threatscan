@@ -1,69 +1,92 @@
 @import "tailwindcss";
 
+/* dark: utilities follow the theme toggle (.dark on <html>), not the OS setting */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ─── Design tokens ──────────────────────────────────────────────────────────
    Custom properties used across the app.
    ShadCN component library reads the --color-* variables via @theme inline.
    ──────────────────────────────────────────────────────────────────────────── */
 
+/* Palette rationale (see docs/design/colors.md):
+   - Neutrals: cool slate surfaces; deep-ink sidebar for a clear app frame.
+   - Primary: Radix "indigo" scale (step 9 is built for white text).
+   - Severity: one warm ramp, darker = more severe, kept in that order in dark
+     mode; Low is neutral, never green. Green only means "resolved / success".
+   - Categories (engines, STRIDE) use cool tints so they never read as severity. */
+
 :root {
   /* Base palette */
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f7f8fa;
+  --foreground: #1c2024;
 
   /* Surface layers */
-  --bg-base:    #f8fafc;
+  --bg-base:    #f7f8fa;
   --bg-surface: #ffffff;
-  --bg-subtle:  #f1f5f9;
+  --bg-subtle:  #f0f1f4;
 
   /* Borders */
-  --border:     #e2e8f0;
+  --border:     #e2e4ea;
 
   /* Text */
-  --text-primary:   #0f172a;
-  --text-secondary: #475569;
-  --text-muted:     #94a3b8;
+  --text-primary:   #1c2024;
+  --text-secondary: #4b5162;
+  --text-muted:     #80838d;
+
+  /* Sidebar (same in both modes) */
+  --sidebar-bg:        #10162a;
+  --sidebar-border:    #1d2540;
+  --sidebar-text:      #c3c9dc;
+  --sidebar-text-dim:  #8a92ab;
+  --sidebar-hover:     rgba(255, 255, 255, 0.06);
+  --sidebar-active-bg: #3e63dd;
+  --sidebar-active-fg: #ffffff;
 
   /* ── ShadCN / Radix component tokens ────────────────────────────────────── */
   --card:             #ffffff;
-  --card-foreground:  #0f172a;
+  --card-foreground:  #1c2024;
 
   --popover:            #ffffff;
-  --popover-foreground: #0f172a;
+  --popover-foreground: #1c2024;
 
-  --primary:            #2563eb;
+  --primary:            #3e63dd;
   --primary-foreground: #ffffff;
 
-  --secondary:            #f1f5f9;
-  --secondary-foreground: #0f172a;
+  --secondary:            #f0f1f4;
+  --secondary-foreground: #1c2024;
 
-  --muted:            #f1f5f9;
-  --muted-foreground: #64748b;
+  --muted:            #f0f1f4;
+  --muted-foreground: #60646c;
 
-  --accent:            #eff6ff;
-  --accent-foreground: #1d4ed8;
+  --accent:            #edf2fe;
+  --accent-foreground: #3a5bc7;
 
-  --destructive:            #ef4444;
+  --destructive:            #ce2c31;
   --destructive-foreground: #ffffff;
 
-  --border-input: #e2e8f0;
-  --ring:         #93c5fd;
+  --border-input: #d9dbe2;
+  --ring:         #abbdf9;
 
-  /* Risk palette — semantic colours usable in both modes */
-  --risk-critical-bg:   #fee2e2;
-  --risk-critical-text: #b91c1c;
-  --risk-critical-border: #fca5a5;
+  /* Severity ramp: solid (charts, dots), bg / text / border (badges) */
+  --sev-critical-solid: #a4161a;  --sev-critical-bg: #fdecec;  --sev-critical-text: #8a1116;  --sev-critical-border: #f4b4b4;
+  --sev-high-solid:     #e5522b;  --sev-high-bg:     #fff0eb;  --sev-high-text:     #b8391a;  --sev-high-border:     #fbc3b0;
+  --sev-medium-solid:   #d97706;  --sev-medium-bg:   #fff6e5;  --sev-medium-text:   #925106;  --sev-medium-border:   #f5d08a;
+  --sev-low-solid:      #8b8d98;  --sev-low-bg:      #f0f1f4;  --sev-low-text:      #55596a;  --sev-low-border:      #d9dbe2;
 
-  --risk-high-bg:   #ffedd5;
-  --risk-high-text: #9a3412;
-  --risk-high-border: #fdba74;
+  /* Status */
+  --status-success-bg: #e9f6ec; --status-success-text: #2a7e3b; --status-success-border: #b2ddb5;
+  --status-info-bg:    #edf2fe; --status-info-text:    #3a5bc7; --status-info-border:    #c1d0ff;
 
-  --risk-medium-bg:   #fefce8;
-  --risk-medium-text: #713f12;
-  --risk-medium-border: #fde047;
+  /* Category tints: engines */
+  --cat-security-bg: #edf2fe; --cat-security-text: #3a5bc7;
+  --cat-privacy-bg:  #e0f8f3; --cat-privacy-text:  #0d7d6c;
+  --cat-ai-bg:       #f4f0fe; --cat-ai-text:       #6550b9;
 
-  --risk-low-bg:   #dcfce7;
-  --risk-low-text: #14532d;
-  --risk-low-border: #86efac;
+  /* Back-compat names used by .risk-* */
+  --risk-critical-bg: var(--sev-critical-bg); --risk-critical-text: var(--sev-critical-text); --risk-critical-border: var(--sev-critical-border);
+  --risk-high-bg:     var(--sev-high-bg);     --risk-high-text:     var(--sev-high-text);     --risk-high-border:     var(--sev-high-border);
+  --risk-medium-bg:   var(--sev-medium-bg);   --risk-medium-text:   var(--sev-medium-text);   --risk-medium-border:   var(--sev-medium-border);
+  --risk-low-bg:      var(--sev-low-bg);      --risk-low-text:      var(--sev-low-text);      --risk-low-border:      var(--sev-low-border);
 }
 
 @theme inline {
@@ -99,135 +122,135 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Retint Tailwind families used across existing pages, so every
+   bg-blue-600 / text-yellow-700 etc. follows the palette without page edits.
+   blue → Radix indigo; yellow → amber (yellow text on white fails contrast);
+   slate → Radix-like cool neutral. */
+@theme {
+  --color-blue-50:  #f4f7ff;
+  --color-blue-100: #e6edfe;
+  --color-blue-200: #d2deff;
+  --color-blue-300: #abbdf9;
+  --color-blue-400: #8da4ef;
+  --color-blue-500: #5472e4;
+  --color-blue-600: #3e63dd;
+  --color-blue-700: #3358d4;
+  --color-blue-800: #2a4396;
+  --color-blue-900: #1f2d5c;
+  --color-blue-950: #141c3d;
+
+  --color-yellow-50:  #fffbeb;
+  --color-yellow-100: #fef3c7;
+  --color-yellow-200: #fde68a;
+  --color-yellow-300: #fcd34d;
+  --color-yellow-400: #fbbf24;
+  --color-yellow-500: #f59e0b;
+  --color-yellow-600: #d97706;
+  --color-yellow-700: #b45309;
+  --color-yellow-800: #92400e;
+  --color-yellow-900: #78350f;
+  --color-yellow-950: #451a03;
+
+  --color-slate-50:  #f9f9fb;
+  --color-slate-100: #f0f1f4;
+  --color-slate-200: #e2e4ea;
+  --color-slate-300: #cdd0d8;
+  --color-slate-400: #9da1ac;
+  --color-slate-500: #80838d;
+  --color-slate-600: #60646c;
+  --color-slate-700: #4b5162;
+  --color-slate-800: #2c3140;
+  --color-slate-900: #1c2024;
+  --color-slate-950: #111318;
+}
+
 /* ─── Dark mode ──────────────────────────────────────────────────────────── */
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f172a;
-    --foreground: #f1f5f9;
-
-    --bg-base:    #0f172a;
-    --bg-surface: #1e293b;
-    --bg-subtle:  #334155;
-
-    --border:     #334155;
-
-    --text-primary:   #f1f5f9;
-    --text-secondary: #94a3b8;
-    --text-muted:     #64748b;
-
-    --card:             #1e293b;
-    --card-foreground:  #f1f5f9;
-
-    --popover:            #1e293b;
-    --popover-foreground: #f1f5f9;
-
-    --primary:            #3b82f6;
-    --primary-foreground: #ffffff;
-
-    --secondary:            #334155;
-    --secondary-foreground: #f1f5f9;
-
-    --muted:            #334155;
-    --muted-foreground: #94a3b8;
-
-    --accent:            #1e3a5f;
-    --accent-foreground: #93c5fd;
-
-    --destructive:            #dc2626;
-    --destructive-foreground: #ffffff;
-
-    --border-input: #475569;
-    --ring:         #3b82f6;
-
-    /* Risk palette — darker tints for dark mode */
-    --risk-critical-bg:   #450a0a;
-    --risk-critical-text: #fca5a5;
-    --risk-critical-border: #991b1b;
-
-    --risk-high-bg:   #431407;
-    --risk-high-text: #fdba74;
-    --risk-high-border: #9a3412;
-
-    --risk-medium-bg:   #422006;
-    --risk-medium-text: #fde047;
-    --risk-medium-border: #854d0e;
-
-    --risk-low-bg:   #052e16;
-    --risk-low-text: #86efac;
-    --risk-low-border: #166534;
-  }
-}
 
 .dark {
-  --background: #0f172a;
-  --foreground: #f1f5f9;
+  --background: #111318;
+  --foreground: #edeef0;
 
-  --bg-base:    #0f172a;
-  --bg-surface: #1e293b;
-  --bg-subtle:  #334155;
+  --bg-base:    #111318;
+  --bg-surface: #18191f;
+  --bg-subtle:  #212329;
 
-  --border:     #334155;
+  --border:     #2e3038;
 
-  --text-primary:   #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted:     #64748b;
+  --text-primary:   #edeef0;
+  --text-secondary: #b0b4ba;
+  --text-muted:     #7c808a;
 
-  --card:             #1e293b;
-  --card-foreground:  #f1f5f9;
+  --sidebar-bg:        #0b0e1a;
+  --sidebar-border:    #1a2035;
 
-  --popover:            #1e293b;
-  --popover-foreground: #f1f5f9;
+  --card:             #18191f;
+  --card-foreground:  #edeef0;
 
-  --primary:            #3b82f6;
+  --popover:            #18191f;
+  --popover-foreground: #edeef0;
+
+  --primary:            #5472e4;
   --primary-foreground: #ffffff;
 
-  --secondary:            #334155;
-  --secondary-foreground: #f1f5f9;
+  --secondary:            #212329;
+  --secondary-foreground: #edeef0;
 
-  --muted:            #334155;
-  --muted-foreground: #94a3b8;
+  --muted:            #212329;
+  --muted-foreground: #b0b4ba;
 
-  --accent:            #1e3a5f;
-  --accent-foreground: #93c5fd;
+  --accent:            #182449;
+  --accent-foreground: #9eb1ff;
 
-  --destructive:            #dc2626;
+  --destructive:            #e5484d;
   --destructive-foreground: #ffffff;
 
-  --border-input: #475569;
-  --ring:         #3b82f6;
+  --border-input: #3a3d47;
+  --ring:         #435db1;
 
-  --risk-critical-bg:   #450a0a;
-  --risk-critical-text: #fca5a5;
-  --risk-critical-border: #991b1b;
+  /* Severity keeps its order: critical stays the most intense */
+  --sev-critical-solid: #e5484d;  --sev-critical-bg: #3b1219;  --sev-critical-text: #ffb3b0;  --sev-critical-border: #8c2a30;
+  --sev-high-solid:     #f0703f;  --sev-high-bg:     #331a10;  --sev-high-text:     #ffa585;  --sev-high-border:     #7a3a20;
+  --sev-medium-solid:   #e8a33a;  --sev-medium-bg:   #2e2210;  --sev-medium-text:   #f5c26b;  --sev-medium-border:   #6b4c16;
+  --sev-low-solid:      #6e727d;  --sev-low-bg:      #212329;  --sev-low-text:      #b0b4ba;  --sev-low-border:      #3a3d47;
 
-  --risk-high-bg:   #431407;
-  --risk-high-text: #fdba74;
-  --risk-high-border: #9a3412;
+  --status-success-bg: #13261a; --status-success-text: #71d083; --status-success-border: #24502e;
+  --status-info-bg:    #182449; --status-info-text:    #9eb1ff; --status-info-border:    #304384;
 
-  --risk-medium-bg:   #422006;
-  --risk-medium-text: #fde047;
-  --risk-medium-border: #854d0e;
-
-  --risk-low-bg:   #052e16;
-  --risk-low-text: #86efac;
-  --risk-low-border: #166534;
+  --cat-security-bg: #182449; --cat-security-text: #9eb1ff;
+  --cat-privacy-bg:  #0d2d2a; --cat-privacy-text:  #4cccb6;
+  --cat-ai-bg:       #231d3e; --cat-ai-text:       #baa7ff;
 }
-
-/* ─── Base ───────────────────────────────────────────────────────────────── */
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-/* ─── Utility classes for semantic risk colours ──────────────────────────── */
 
 .risk-critical { background-color: var(--risk-critical-bg); color: var(--risk-critical-text); border-color: var(--risk-critical-border); }
 .risk-high     { background-color: var(--risk-high-bg);     color: var(--risk-high-text);     border-color: var(--risk-high-border); }
 .risk-medium   { background-color: var(--risk-medium-bg);   color: var(--risk-medium-text);   border-color: var(--risk-medium-border); }
 .risk-low      { background-color: var(--risk-low-bg);      color: var(--risk-low-text);      border-color: var(--risk-low-border); }
+
+/* Severity edge on neutral cards */
+.sev-edge-critical { border-left-color: var(--sev-critical-solid) !important; }
+.sev-edge-high     { border-left-color: var(--sev-high-solid) !important; }
+.sev-edge-medium   { border-left-color: var(--sev-medium-solid) !important; }
+.sev-edge-low      { border-left-color: var(--sev-low-solid) !important; }
+
+/* Severity text (counts, scores) and category chips */
+.sev-text-critical { color: var(--sev-critical-text); }
+.sev-text-high     { color: var(--sev-high-text); }
+.sev-text-medium   { color: var(--sev-medium-text); }
+.sev-text-low      { color: var(--sev-low-text); }
+.status-success    { background-color: var(--status-success-bg); color: var(--status-success-text); border-color: var(--status-success-border); }
+.status-info       { background-color: var(--status-info-bg);    color: var(--status-info-text);    border-color: var(--status-info-border); }
+.cat-security      { background-color: var(--cat-security-bg); color: var(--cat-security-text); }
+.cat-privacy       { background-color: var(--cat-privacy-bg);  color: var(--cat-privacy-text); }
+.cat-ai            { background-color: var(--cat-ai-bg);       color: var(--cat-ai-text); }
+.cat-neutral       { background-color: var(--bg-subtle);       color: var(--text-secondary); }
+
+@layer base {
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+}
 
 /* ─── Form control base (dark-aware) ─────────────────────────────────────── */
 
