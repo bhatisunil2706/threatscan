@@ -33,8 +33,9 @@ const WEIGHT: Record<RiskLevel, number> = { CRITICAL: 10, HIGH: 5, MEDIUM: 2, LO
 
 /**
  * Overall system risk, 0–100, from threats that are still open or in progress.
- * Saturating: 100 × (1 − e^(−weight/30)). One open critical ≈ 28, three ≈ 63,
- * ten highs ≈ 81. Resolved and accepted threats don't count.
+ * Saturating: 100 × (1 − e^(−weight/80)). One open critical ≈ 12, five ≈ 46,
+ * ten highs ≈ 46, a backlog of 20 criticals ≈ 92. Resolved and accepted
+ * threats don't count.
  */
 export function systemRiskScore(
   threats: Array<{ riskLevel: string; mitigationStatus: string }>
@@ -42,5 +43,5 @@ export function systemRiskScore(
   const weight = threats
     .filter((t) => t.mitigationStatus === "OPEN" || t.mitigationStatus === "IN_PROGRESS")
     .reduce((sum, t) => sum + (WEIGHT[t.riskLevel as RiskLevel] ?? 1), 0)
-  return Math.round(100 * (1 - Math.exp(-weight / 30)))
+  return Math.round(100 * (1 - Math.exp(-weight / 80)))
 }

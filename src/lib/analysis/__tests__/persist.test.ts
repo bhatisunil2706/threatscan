@@ -5,6 +5,7 @@ import type { AnalysisThreat } from "@/lib/analysis/engine"
 import { riskLevelFor, systemRiskScore } from "@/lib/analysis/risk"
 
 const threat = (fingerprint: string, title = fingerprint): AnalysisThreat => ({
+  dataContext: { personal: false, payment: false },
   fingerprint, title, framework: "STRIDE", category: "Spoofing", strideCategory: "SPOOFING",
   libraryId: fingerprint.split("@")[0], elementId: "n1", affectedComponent: "API",
   description: "", mitigation: "", likelihood: "High", impact: "High",
@@ -49,7 +50,7 @@ test("risk bands match the original prompt's rules", () => {
 test("system risk score ignores resolved threats and saturates", () => {
   assert.equal(systemRiskScore([]), 0)
   assert.equal(systemRiskScore([{ riskLevel: "CRITICAL", mitigationStatus: "RESOLVED" }]), 0)
-  assert.equal(systemRiskScore([{ riskLevel: "CRITICAL", mitigationStatus: "OPEN" }]), 28)
-  const many = Array.from({ length: 50 }, () => ({ riskLevel: "CRITICAL", mitigationStatus: "OPEN" }))
+  assert.equal(systemRiskScore([{ riskLevel: "CRITICAL", mitigationStatus: "OPEN" }]), 12)
+  const many = Array.from({ length: 80 }, () => ({ riskLevel: "CRITICAL", mitigationStatus: "OPEN" }))
   assert.ok(systemRiskScore(many) <= 100 && systemRiskScore(many) > 99)
 })

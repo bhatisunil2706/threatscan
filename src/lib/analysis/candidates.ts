@@ -19,7 +19,12 @@ export type Candidate = {
   impact: Level
 }
 
-const HIGH_IMPACT_TAGS = new Set(["pii", "payment", "secrets", "auth", "admin", "training-data", "model"])
+// Which tags make an element's compromise worse depends on the kind of threat:
+// data-centric threats care about what is stored, identity threats about what access is gained.
+const DATA_TAGS = new Set(["pii", "payment", "secrets", "training-data"])
+const ACCESS_TAGS = new Set(["auth", "admin", "payment", "agent"])
+const DATA_THREATS = new Set(["INFORMATION_DISCLOSURE", "TAMPERING"])
+const ACCESS_THREATS = new Set(["SPOOFING", "ELEVATION_OF_PRIVILEGE"])
 const SENSITIVE = /pii|personal|credential|password|token|secret|financial|payment|card|health|phi/i
 
 function fill(template: string, name: string): string {
@@ -41,21 +46,36 @@ function applies(p: ThreatPattern, el: ElementRef, dfd: Dfd): boolean {
   return p.when ? p.when(el, dfd) : true
 }
 
-/** Adjust the pattern's base scores using what the diagram says about the element. */
+/**
+ * Adjust the pattern's base scores using what the diagram says about the
+ * element. Each piece of evidence moves a score at most one step, and only
+ * when it is relevant to the kind of threat, so priors don't all drift to
+ * High/High (a library-only run should still rank threats usefully).
+ */
 function score(p: ThreatPattern, el: ElementRef, dfd: Dfd): { likelihood: Level; impact: Level } {
   let likelihood = p.likelihood
   let impact = p.impact
   if (el.type === "node") {
     const n = el.node
-    if (n.internetFacing) likelihood = raise(likelihood)
-    if ((n.tags ?? []).some((t) => HIGH_IMPACT_TAGS.has(t))) impact = raise(impact)
-    if (n.auth && /^none$/i.test(n.auth) && p.stride === "SPOOFING") likelihood = "High"
+    const tags = n.tags ?? []
+    // Exposure is already part of most patterns' applicability test, so it is not
+    // counted again here; missing authentication is the strong signal.
+    if (n.auth && /^(none|no auth|anonymous)$/i.test(n.auth.trim()) && (ACCESS_THREATS.has(p.stride) || p.stride === "TAMPERING")) {
+      likelihood = "High"
+    }
+    // Privacy patterns already require personal data, so tags don't raise them again
+    const relevant =
+      p.framework === "STRIDE" &&
+      ((DATA_THREATS.has(p.stride) && tags.some((t) => DATA_TAGS.has(t))) ||
+        (ACCESS_THREATS.has(p.stride) && tags.some((t) => ACCESS_TAGS.has(t))))
+    if (relevant) impact = raise(impact)
   } else {
     const f = el.flow
+    // Unencrypted is one step; crossing a trust boundary only matters when the channel isn't known to be protected
     if (f.encrypted === false) likelihood = raise(likelihood)
+    if (crossesBoundary(dfd, f) && f.encrypted !== true) likelihood = raise(likelihood)
     if (f.authenticated === false && p.stride === "SPOOFING") likelihood = "High"
-    if ((f.data ?? []).some((d) => SENSITIVE.test(d))) impact = raise(impact)
-    if (crossesBoundary(dfd, f)) likelihood = raise(likelihood)
+    if (DATA_THREATS.has(p.stride) && (f.data ?? []).some((d) => SENSITIVE.test(d))) impact = raise(impact)
   }
   return { likelihood, impact }
 }

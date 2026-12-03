@@ -13,7 +13,8 @@
     "db:migrate": "prisma migrate dev",
     "postinstall": "prisma generate",
     "test": "tsx --test 'src/**/__tests__/*.test.ts'",
-    "eval": "tsx scripts/eval-analysis.ts"
+    "eval": "tsx scripts/eval-analysis.ts",
+    "seed:demo": "tsx scripts/seed-demo.ts"
   },
   "dependencies": {
     "@anthropic-ai/bedrock-sdk": "^1.2.0",

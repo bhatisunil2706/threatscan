@@ -86,16 +86,26 @@ const BY_PATTERN: Record<string, string[]> = {
 /** Privacy threats carry only privacy controls; STRIDE mapping would overstate them. */
 const PRIVACY_ONLY = (t: string) => t.startsWith("GDPR:") || t === "ISO27001:A.5.34"
 
+/**
+ * GDPR applies where personal data is processed and PCI DSS inside the
+ * cardholder-data environment, so those tags need the element's data context.
+ * ISO 27001, NIST CSF and SOC 2 are organisation-wide control sets and apply
+ * to every threat of the matching kind.
+ */
 export function complianceTagsFor(t: {
   framework: string
   strideCategory: StrideCategory | string
   libraryId: string | null
+  dataContext?: { personal: boolean; payment: boolean }
 }): string[] {
   const tags = new Set<string>(t.libraryId ? BY_PATTERN[t.libraryId] ?? [] : [])
   if (t.framework !== "LINDDUN") {
     for (const tag of BY_STRIDE[t.strideCategory as StrideCategory] ?? []) tags.add(tag)
   }
-  const out = [...tags]
+  const personal = t.framework === "LINDDUN" || !!t.dataContext?.personal
+  const payment = !!t.dataContext?.payment
+  let out = [...tags].filter((tag) => (tag.startsWith("GDPR:") ? personal : tag.startsWith("PCI-DSS:") ? payment : true))
+  if (!personal) out = out.filter((tag) => tag !== "ISO27001:A.5.34")
   return t.framework === "LINDDUN" ? out.filter(PRIVACY_ONLY) : out
 }
 
