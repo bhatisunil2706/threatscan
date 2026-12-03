@@ -24,7 +24,8 @@ export default function AdminReferencePage() {
           <DocTable
             headers={["Method", "Path", "Description", "Auth"]}
             rows={[
-              ["POST", "/api/auth/register",       "Self-register a new account",                     "Public"],
+              ["POST", "/api/auth/register",       "Register (first account becomes Admin; afterwards only if ALLOW_SELF_REGISTRATION=true)", "Public"],
+              ["POST", "/api/me/password",         "Change own password (required after an admin-created account's first sign-in)", "Any authenticated user"],
               ["GET",  "/api/auth/[...nextauth]",  "NextAuth.js session handler",                     "Public"],
               ["GET",  "/api/me",                  "Returns current user profile, role, and scope",   "Any authenticated user"],
             ]}
@@ -55,7 +56,12 @@ export default function AdminReferencePage() {
             headers={["Method", "Path", "Description", "Auth"]}
             rows={[
               ["POST",   "/api/threat-models",                           "Create threat model + trigger AI analysis (rate-limited 10/min)", "Developer+"],
-              ["POST",   "/api/threat-models/[id]/rerun",                "Re-run AI analysis (rate-limited 10/min)",                        "Security Champion+"],
+              ["POST",   "/api/threat-models/[id]/rerun",                "Re-run analysis, optionally with updated form fields",           "Author, project owner or Security Champion+"],
+              ["GET",    "/api/threat-models/[id]/dfd",                  "Data-flow diagram (confirmed, or a draft from the form) and engines", "Project access"],
+              ["PUT",    "/api/threat-models/[id]/dfd",                  "Save the diagram; confirm=true marks it reviewed",               "Developer+ with project access"],
+              ["POST",   "/api/threat-models/[id]/dfd/import",           "Merge Terraform / Kubernetes / OpenAPI into the diagram",        "Developer+ with project access"],
+              ["POST",   "/api/threat-models/[id]/analyze",              "Run engines on the confirmed diagram (mode ai | library)",       "Author or Security Champion+"],
+              ["GET",    "/api/threat-models/[id]/export",               "Export: format=json | agents | claude | cursor | copilot",       "Project access"],
               ["GET",    "/api/threat-models/[id]/comments",             "List comments on a threat model",                                 "Developer+"],
               ["POST",   "/api/threat-models/[id]/comments",             "Add a comment",                                                   "Developer+"],
               ["GET",    "/api/threat-models/[id]/threats",              "List threats for a threat model",                                 "Developer+"],
@@ -76,6 +82,20 @@ export default function AdminReferencePage() {
             ]}
           />
 
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 mt-6">Repositories, Git hosts & webhooks</p>
+          <DocTable
+            headers={["Method", "Path", "Description", "Auth"]}
+            rows={[
+              ["GET",    "/api/projects/[id]/repositories",                  "Linked repositories and recent PR checks",             "Project access"],
+              ["POST",   "/api/projects/[id]/repositories",                  "Link or update a repository",                          "Project owner or Security Champion+"],
+              ["DELETE", "/api/projects/[id]/repositories?repositoryId=…",   "Unlink a repository",                                  "Project owner or Security Champion+"],
+              ["POST",   "/api/projects/[id]/repositories/[repoId]/drift",   "Scan now and compare with the last snapshot",          "Developer+ with project access"],
+              ["GET",    "/api/integrations/git",                            "Connected Git hosts",                                  "Any authenticated user"],
+              ["GET",    "/api/integrations/git/[provider]/repos",           "Repositories visible to the configured token",         "Developer+"],
+              ["POST",   "/api/integrations/git/[provider]/scan",            "Scan a repository for services, stack and auth",       "Developer+"],
+              ["POST",   "/api/webhooks/git/[provider]",                     "PR checks and drift (github | gitlab | bitbucket)",    "Webhook signature"],
+            ]}
+          />
           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 mt-6">TM Checker</p>
           <DocTable
             headers={["Method", "Path", "Description", "Auth"]}
@@ -122,28 +142,21 @@ export default function AdminReferencePage() {
           <DocTable
             headers={["Variable", "Required", "Description"]}
             rows={[
-              ["DATABASE_URL",          "Yes", "PostgreSQL connection string — e.g. postgresql://user:pass@host:5432/dbname"],
-              ["NEXTAUTH_SECRET",       "Yes", "Random secret used to sign JWT session tokens. Generate with: openssl rand -base64 32"],
-              ["NEXTAUTH_URL",          "Yes", "The public base URL of ThreatScan — e.g. http://localhost:3000"],
-              ["OPENAI_API_KEY",        "One of these three is required", "OpenAI API key (must start with sk-)"],
-              ["ANTHROPIC_API_KEY",     "One of these three is required", "Anthropic API key (must start with sk-ant-)"],
-              ["GITHUB_COPILOT_TOKEN",  "One of these three is required", "GitHub Copilot personal access token"],
-              ["NODE_EXTRA_CA_CERTS",   "No",  "Path to a custom CA bundle — used when ThreatScan runs behind a corporate TLS proxy"],
-              ["NODE_ENV",              "No",  "Set to production in deployed environments"],
+              ["DATABASE_URL",              "Yes", "PostgreSQL connection string"],
+              ["NEXTAUTH_SECRET",           "Yes", "Secret for signing session tokens (openssl rand -base64 32)"],
+              ["NEXTAUTH_URL",              "Yes", "Public base URL, e.g. http://localhost:3000; also used in links from Slack and PR comments"],
+              ["ALLOW_SELF_REGISTRATION",   "No",  "true lets anyone register after the first Admin (default false)"],
+              ["TRUSTED_PROXY_HOPS",        "No",  "Number of reverse proxies in front of the app, for client IPs in rate limiting (default 0)"],
+              ["POSTGRES_PORT / POSTGRES_PASSWORD", "No", "Docker Compose database port and password"],
+              ["DEFAULT_ANTHROPIC_MODEL / DEFAULT_OPENAI_MODEL / DEFAULT_OLLAMA_MODEL", "No", "Fallback model names when none is set in Integrations"],
+              ["AWS_REGION",                "No",  "Region for Amazon Bedrock if not set in Integrations (credentials from the AWS chain)"],
+              ["NEXT_PUBLIC_REPORT_LOGO_URL / NEXT_PUBLIC_REPORT_FOOTER", "No", "Logo and footer text for PDF reports"],
             ]}
           />
           <Note>
-            Never commit your <Code>.env</Code> file to source control. A safe template with
-            placeholder values is available at <Code>.env.example</Code> in the project root.
+            AI provider keys and integration credentials are not environment variables: Admins set them in
+            Dashboard → Integrations. Never commit <Code>.env</Code>; start from <Code>.env.example</Code>.
           </Note>
-          <CodeBlock>{`.env.example reference:
-
-DATABASE_URL=postgresql://threatscan:password@localhost:5432/threatscan
-NEXTAUTH_SECRET=generate-with-openssl-rand-base64-32
-NEXTAUTH_URL=http://localhost:3000
-OPENAI_API_KEY=sk-...
-# ANTHROPIC_API_KEY=sk-ant-...
-# GITHUB_COPILOT_TOKEN=...`}</CodeBlock>
         </DocSection>
       </div>
 

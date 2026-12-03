@@ -20,7 +20,7 @@ export default function TmCheckerPage() {
         <DocSection id="what-is" title="What is the TM Checker?">
           <P>
             The TM Checker (Threat Model Necessity Checker) is a self-service tool for developers.
-            Instead of running a full STRIDE analysis, you describe a proposed feature or change and
+            Instead of running a full threat-model analysis, you describe a proposed feature or change and
             select relevant risk signals. The AI returns a verdict in seconds — along with its
             reasoning and suggested STRIDE categories to focus on if a full threat model is needed.
           </P>

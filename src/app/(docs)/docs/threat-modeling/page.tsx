@@ -1,20 +1,19 @@
-import { PageHeader, DocSection, DocSubSection, Steps, Step, Note, Warning, Tip, DocTable, DefList, OnThisPage, P, Badge } from "@/components/docs/DocComponents"
+import { PageHeader, DocSection, DocSubSection, Steps, Step, Note, Warning, Tip, DocTable, OnThisPage, P, Code } from "@/components/docs/DocComponents"
 
 const TOC = [
-  { id: "overview",        label: "Overview" },
-  { id: "wizard",          label: "The wizard" },
-  { id: "wizard-name",     label: "Step 1 — Name",            sub: true },
-  { id: "wizard-system",   label: "Step 2 — System",          sub: true },
-  { id: "wizard-arch",     label: "Step 3 — Architecture",    sub: true },
-  { id: "wizard-tech",     label: "Step 4 — Tech & Context",  sub: true },
-  { id: "wizard-prd",      label: "Step 5 — PRD",             sub: true },
-  { id: "wizard-review",   label: "Step 6 — Review",          sub: true },
-  { id: "stride-output",   label: "Understanding STRIDE output" },
-  { id: "trust-boundaries",label: "Trust boundaries" },
-  { id: "managing-threats",label: "Managing threats" },
-  { id: "manual-threats",  label: "Manual threats" },
-  { id: "rerun",           label: "Re-running analysis" },
-  { id: "comments",        label: "Comments" },
+  { id: "overview",         label: "Overview" },
+  { id: "wizard",           label: "Describe the system" },
+  { id: "diagram",          label: "Review the data-flow diagram" },
+  { id: "diagram-elements", label: "Elements, zones and flows", sub: true },
+  { id: "diagram-tags",     label: "Tags", sub: true },
+  { id: "diagram-import",   label: "Importing IaC and APIs", sub: true },
+  { id: "engines",          label: "Analysis engines" },
+  { id: "how-analysis",     label: "How analysis works" },
+  { id: "results",          label: "Reading the results" },
+  { id: "managing",         label: "Managing threats" },
+  { id: "rerun",            label: "Re-running analysis" },
+  { id: "exports",          label: "Exports" },
+  { id: "drift",            label: "Out-of-date models" },
 ]
 
 export default function ThreatModelingPage() {
@@ -23,246 +22,218 @@ export default function ThreatModelingPage() {
       <div className="flex-1 min-w-0">
         <PageHeader
           title="Threat Modeling"
-          description="Create a STRIDE threat model for your system using the AI-powered wizard, then track and mitigate every identified threat through to resolution."
+          description="Describe your system, confirm its data-flow diagram, and analyse it for application-security, privacy and AI threats. Then track every threat to resolution."
         />
 
         <DocSection id="overview" title="Overview">
           <P>
-            A threat model is created inside a project. Each project can have multiple threat model
-            versions — useful when your architecture evolves. The AI produces 10–16 specific threats
-            for most systems, along with a trust boundary map and a high-level summary.
-          </P>
-          <P>
-            The analysis considers your full system context: service topology, tech stack, data
-            classification, user roles, compliance requirements, and optionally an architecture diagram
-            and a PRD document.
-          </P>
-          <Note>
-            Only users with a role of <strong>Developer</strong> or higher can create threat models.
-            Read-only users can view but not create or modify.
-          </Note>
-        </DocSection>
-
-        <DocSection id="wizard" title="The threat model wizard">
-          <P>
-            The wizard is a six-step form. All steps must be completed before the AI analysis runs.
-            You can navigate backwards to edit earlier steps before submitting.
-          </P>
-
-          <DocSubSection id="wizard-name" title="Step 1 — Name">
-            <P>
-              Give this threat model a name. This is optional — if left blank it defaults to
-              <em> &quot;Initial Analysis&quot;</em>. A name like <em>&quot;Post-auth redesign v2&quot;</em> helps
-              distinguish versions.
-            </P>
-          </DocSubSection>
-
-          <DocSubSection id="wizard-system" title="Step 2 — System Description">
-            <P>Describe your system in plain English. Cover:</P>
-            <ul className="list-disc list-inside text-sm text-slate-600 dark:text-slate-400 space-y-1 ml-1 mb-3">
-              <li>What the system does and its primary purpose</li>
-              <li>Who the users are (internal staff, external customers, partner systems)</li>
-              <li>What sensitive data it handles</li>
-              <li>Key workflows (e.g. authentication, payment processing)</li>
-            </ul>
-            <Tip>
-              Aim for 3–5 paragraphs. Longer, more specific descriptions result in more accurate
-              and actionable threat models.
-            </Tip>
-          </DocSubSection>
-
-          <DocSubSection id="wizard-arch" title="Step 3 — Architecture">
-            <P>
-              Define your system&apos;s service topology. For each service, provide:
-            </P>
-            <DocTable
-              headers={["Field", "Description"]}
-              rows={[
-                ["Name", "Service name (e.g. API Gateway, Auth Service)"],
-                ["Type", "Service type (e.g. web, database, queue, cache, external)"],
-                ["Internet-facing", "Whether the service is directly reachable from the internet"],
-                ["Auth", "Authentication method used (e.g. JWT, OAuth2, API Key, None)"],
-                ["Description", "Brief description of what the service does"],
-              ]}
-            />
-            <P>
-              Then define <strong>connections</strong> between services:
-            </P>
-            <DocTable
-              headers={["Field", "Description"]}
-              rows={[
-                ["From / To", "Source and destination services"],
-                ["Protocol", "e.g. HTTPS, gRPC, AMQP, SQL"],
-                ["Data transferred", "What data flows over this connection"],
-                ["Encrypted", "Whether the connection is encrypted in transit"],
-              ]}
-            />
-            <P>
-              Optionally, upload an <strong>architecture diagram</strong> (PNG, JPG, or WebP, max 5 MB).
-              If an AI provider with vision capability is configured (OpenAI GPT-4o or Anthropic Claude),
-              the diagram will be analysed visually.
-            </P>
-          </DocSubSection>
-
-          <DocSubSection id="wizard-tech" title="Step 4 — Tech Stack & Security Context">
-            <DocTable
-              headers={["Field", "What to enter"]}
-              rows={[
-                ["Tech stack", "Programming languages, frameworks, databases, cloud platforms (e.g. Node.js, PostgreSQL, AWS ECS)"],
-                ["Data classification", "Types of sensitive data handled: PII, Financial, Health, Credentials, etc."],
-                ["User roles", "Who accesses the system: End User, Admin, Internal Service, Partner API"],
-                ["External dependencies", "Third-party services and APIs your system calls (e.g. Stripe, Twilio, Auth0)"],
-                ["Compliance requirements", "Standards you must meet: PCI-DSS, HIPAA, SOC 2, GDPR, ISO 27001"],
-                ["Deployment model", "Where the system runs: cloud provider, region, container vs. VM, etc."],
-              ]}
-            />
-          </DocSubSection>
-
-          <DocSubSection id="wizard-prd" title="Step 5 — PRD (optional)">
-            <P>
-              Upload a Product Requirements Document in <strong>PDF format</strong> (max 10 MB).
-              ThreatScan extracts security-relevant sections automatically — authentication
-              flows, access controls, data handling policies, and integration points.
-            </P>
-            <Note>
-              The PRD text is included in the AI prompt as additional context. It does not replace
-              the system description — both are used together.
-            </Note>
-          </DocSubSection>
-
-          <DocSubSection id="wizard-review" title="Step 6 — Review & Submit">
-            <P>
-              A summary of all your inputs is shown. Review each section. To edit, click the
-              <strong> Back</strong> button to return to any earlier step.
-            </P>
-            <P>
-              When ready, click <strong>Run Analysis</strong>. The AI begins STRIDE analysis.
-              Analysis typically takes <strong>20–60 seconds</strong>.
-            </P>
-            <Warning>
-              Do not close the browser tab while analysis is running. If a tab is accidentally
-              closed, an Admin can recover stuck analyses from the Users page.
-            </Warning>
-          </DocSubSection>
-        </DocSection>
-
-        <DocSection id="stride-output" title="Understanding the STRIDE output">
-          <P>
-            When analysis completes, the threat model shows all identified threats. Each threat
-            contains the following fields:
-          </P>
-          <DocTable
-            headers={["Field", "Description"]}
-            rows={[
-              ["Title", "A short description of the specific threat"],
-              ["STRIDE category", "Which of the six STRIDE categories this threat belongs to"],
-              ["Affected component", "The service or component where this threat applies"],
-              ["Risk level", "Critical / High / Medium / Low — based on likelihood × impact"],
-              ["Likelihood", "The AI's assessment of how likely this threat is to be exploited"],
-              ["Impact", "What happens if this threat is realised"],
-              ["Mitigation", "The recommended control or fix to address this threat"],
-              ["Mitigation status", "Current state: Open, In Progress, Resolved, or Accepted"],
-            ]}
-          />
-          <P>The six STRIDE categories and what they mean:</P>
-          <DocTable
-            headers={["Category", "Meaning", "Example"]}
-            rows={[
-              ["Spoofing",              "Impersonating a user or system",              "Forged JWT tokens allowing unauthorised access"],
-              ["Tampering",             "Modifying data or code without authorisation", "Manipulating API request parameters to alter records"],
-              ["Repudiation",           "Denying that an action occurred",             "No audit log for admin actions"],
-              ["Information Disclosure","Exposing data to unauthorised parties",       "Stack traces returned in error responses"],
-              ["Denial of Service",     "Making a system unavailable",                 "No rate limiting on public endpoints"],
-              ["Elevation of Privilege","Gaining higher access than intended",         "IDOR allowing access to other users' data"],
-            ]}
-          />
-        </DocSection>
-
-        <DocSection id="trust-boundaries" title="Trust boundaries">
-          <P>
-            Below the threat list, ThreatScan shows the <strong>trust boundaries</strong> identified
-            in your system. A trust boundary is a point where data or control crosses between
-            different levels of trust — for example, between the public internet and your internal
-            network, or between a user-facing service and a privileged backend.
-          </P>
-          <P>
-            Trust boundaries help prioritise threats — vulnerabilities at or near a trust boundary
-            are typically higher risk than those within a single trust zone.
-          </P>
-        </DocSection>
-
-        <DocSection id="managing-threats" title="Managing threats">
-          <DocSubSection id="mitigation-status" title="Updating mitigation status">
-            <P>For each threat, you can track its resolution progress:</P>
-            <DefList items={[
-              { term: "Open",        def: "Threat has been identified but no action taken yet. Default state." },
-              { term: "In Progress", def: "A fix or control is actively being implemented." },
-              { term: "Resolved",    def: "The mitigation has been implemented and verified." },
-              { term: "Accepted",    def: "The risk has been acknowledged and accepted as-is (with documented justification)." },
-            ]} />
-            <Steps>
-              <Step number={1} title="Find the threat">Click on any threat in the threat list to expand it.</Step>
-              <Step number={2} title="Change status">Use the <strong>Status</strong> dropdown to select the new mitigation status.</Step>
-              <Step number={3} title="Add notes (optional)">Enter notes in the <strong>Mitigation Notes</strong> field to explain the action taken.</Step>
-              <Step number={4} title="Save">Click <strong>Save</strong>. If Slack is configured, a notification is sent.</Step>
-            </Steps>
-          </DocSubSection>
-          <DocSubSection id="assign" title="Assigning a threat">
-            <Steps>
-              <Step number={1} title="Expand the threat">Click on the threat row to expand its details.</Step>
-              <Step number={2} title="Click Assign">Click the <strong>Assignee</strong> field and select a team member from the dropdown.</Step>
-              <Step number={3} title="Save">Click <strong>Save</strong>.</Step>
-            </Steps>
-          </DocSubSection>
-        </DocSection>
-
-        <DocSection id="manual-threats" title="Adding manual threats">
-          <P>
-            If you identify a threat not caught by the AI, you can add it manually.
+            A threat model belongs to a project; a project can have several versions as the architecture
+            evolves. Every threat model has a <strong>data-flow diagram</strong> (DFD), and analysis runs against
+            that diagram element by element, so findings are tied to a specific process, data store,
+            external entity or flow.
           </P>
           <Steps>
-            <Step number={1} title="Click Add Threat">On the threat model page, click <strong>+ Add Threat</strong>.</Step>
-            <Step number={2} title="Fill in the threat details">Enter title, STRIDE category, affected component, risk level, description, and recommended mitigation.</Step>
-            <Step number={3} title="Save">Click <strong>Add</strong>. The threat is added to the list and marked as manually created.</Step>
+            <Step number={1} title="Describe the system">Use the wizard, a requirements document, a repository scan or an import.</Step>
+            <Step number={2} title="Review the diagram">ThreatScan drafts a DFD; correct it and confirm it.</Step>
+            <Step number={3} title="Analyse">Choose engines; the library and the AI produce threats.</Step>
+            <Step number={4} title="Act and keep it current">Assign, mitigate, export; PR checks and drift alerts tell you when to revisit.</Step>
           </Steps>
           <Note>
-            Manual threats are preserved when you re-run AI analysis. They are not overwritten
-            by the AI.
+            Developers and above can create threat models. Re-running analysis is open to the threat model&apos;s
+            author, the project owner and Security Champions and above. Read-only users can view everything.
           </Note>
+        </DocSection>
+
+        <DocSection id="wizard" title="Describe the system">
+          <P>
+            Open a project and click <strong>New Threat Model</strong>. The wizard collects the system
+            description, services and how they connect, tech stack, data classification, user roles, external
+            dependencies, compliance requirements and deployment details. You can speed it up with:
+          </P>
+          <DocTable
+            headers={["Shortcut", "What it does"]}
+            rows={[
+              ["Scan Repo", "Reads a GitHub, GitLab or Bitbucket repository and suggests services, connections, tech stack and auth"],
+              ["AI Suggest", "Proposes services and connections from the system description"],
+              ["Import YAML/JSON", "Loads a saved topology"],
+              ["PRD upload", "Adds a requirements document (PDF) as context for the analysis"],
+              ["Architecture image", "Attaches a diagram for reference"],
+            ]}
+          />
+          <P>
+            Submitting the wizard creates the threat model, drafts its diagram and runs a first STRIDE
+            analysis on the draft so you see results straight away.
+          </P>
+        </DocSection>
+
+        <DocSection id="diagram" title="Review the data-flow diagram">
+          <P>
+            Click <strong>Review data-flow diagram</strong> on the threat model. The draft is built from your
+            inputs: users on the internet, internet-facing services at the edge, internal services and data
+            stores inside, third parties on the right. Fix anything that is wrong. Analysis is only as good as
+            this diagram.
+          </P>
+
+          <DocSubSection id="diagram-elements" title="Elements, zones and flows">
+            <DocTable
+              headers={["Item", "Meaning", "How to edit"]}
+              rows={[
+                ["Process", "Code that runs: APIs, workers, frontends", "Add element → Process"],
+                ["Data store", "Databases, caches, buckets, queues, logs", "Add element → Data store"],
+                ["External entity", "People and systems you don't control", "Add element → External"],
+                ["Data flow", "What moves between two elements", "Drag from an element's right edge to another"],
+                ["Trust zone", "Internet, edge, internal, third parties, or your own", "Trust zones panel; set Untrusted / Partly trusted / Trusted"],
+              ]}
+            />
+            <P>
+              Select an element to set its zone, whether it is reachable from the internet, how it
+              authenticates, and what it does. Select a flow to set what moves, the protocol, data classes
+              (e.g. <Code>PII</Code>, <Code>Credentials</Code>, <Code>Financial</Code>), and whether it is
+              encrypted and authenticated. Dashed amber flows cross a trust boundary; red flows are
+              unencrypted or unauthenticated.
+            </P>
+            <P>
+              <strong>Save draft</strong> keeps your edits. <strong>Confirm &amp; analyse</strong> marks the
+              diagram as reviewed and runs the selected engines. Editing a confirmed diagram clears the
+              confirmation until you confirm it again.
+            </P>
+          </DocSubSection>
+
+          <DocSubSection id="diagram-tags" title="Tags">
+            <P>Tags tell the engines what an element is, and decide which privacy and AI checks apply:</P>
+            <DocTable
+              headers={["Tag", "Use for", "Enables"]}
+              rows={[
+                ["pii", "Stores or processes personal data", "Privacy (LINDDUN) checks; GDPR compliance tags"],
+                ["payment", "Card or payment data", "PCI DSS compliance tags; higher impact"],
+                ["llm / agent", "Calls an LLM / an LLM that can take actions", "AI checks: prompt injection, excessive agency, …"],
+                ["model / training-data", "Hosts or trains an ML model / its dataset", "Poisoning, supply chain, model theft"],
+                ["vector-store", "Embeddings or RAG index", "Cross-tenant leakage and RAG poisoning"],
+                ["auth, admin, secrets, logging, queue, api, web, mobile, third-party", "What the element does", "Sharper STRIDE checks and scoring"],
+              ]}
+            />
+            <Tip>Drafts add tags automatically from names and descriptions (e.g. &quot;Claude&quot;, &quot;Qdrant&quot;, &quot;customer records&quot;). Check them, especially <Code>pii</Code>.</Tip>
+          </DocSubSection>
+
+          <DocSubSection id="diagram-import" title="Importing IaC and API definitions">
+            <P>
+              Click <strong>Import</strong> on the diagram page and paste or upload a file. New elements and
+              flows are merged into the diagram (matching names are combined) and the diagram is left
+              unconfirmed for review.
+            </P>
+            <DocTable
+              headers={["Format", "What is extracted"]}
+              rows={[
+                ["Terraform (.tf)", "Load balancers, gateways, compute, databases, buckets, caches, queues, secrets, logs, AI services; public exposure; references between resources become flows"],
+                ["Kubernetes YAML", "Deployments and StatefulSets, Services and Ingresses (exposure, TLS), and flows from environment variables that name another Service"],
+                ["OpenAPI 2/3", "The API, its security schemes, operations without security, and personal/credential/payment fields in schemas"],
+              ]}
+            />
+          </DocSubSection>
+        </DocSection>
+
+        <DocSection id="engines" title="Analysis engines">
+          <P>Choose engines in the <strong>Analysis engines</strong> panel on the diagram page.</P>
+          <DocTable
+            headers={["Engine", "Covers", "Applies to"]}
+            rows={[
+              ["Application security (STRIDE)", "Spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege", "Every element, per the STRIDE-per-element chart"],
+              ["Privacy (LINDDUN)", "Linking, identifying, non-repudiation, detecting, data disclosure, unawareness & unintervenability, non-compliance", "Only where personal data is present (pii tag or PII data classes)"],
+              ["AI security", "OWASP Top 10 for LLM Applications 2025 and MITRE ATLAS techniques", "Elements tagged llm, agent, model, training-data or vector-store"],
+            ]}
+          />
+          <Note>If an engine produces nothing, the diagram doesn&apos;t mark the relevant elements. Add the tags or data classes and run again.</Note>
+        </DocSection>
+
+        <DocSection id="how-analysis" title="How analysis works">
+          <Steps>
+            <Step number={1} title="Candidates from the threat library">
+              Each library pattern is checked against every element it applies to. Likelihood and impact start
+              from the pattern and move one step for relevant evidence: an unencrypted flow, a missing
+              authentication method, personal or payment data. This step is deterministic.
+            </Step>
+            <Step number={2} title="AI review">
+              The AI receives the system description, the confirmed diagram and the candidates in batches.
+              It rejects candidates the diagram rules out, makes the rest specific to your system, and may add
+              a few threats the library missed. Output is schema-checked; references always come from the
+              library, never from the model.
+            </Step>
+            <Step number={3} title="Save without losing work">
+              Each threat has a fingerprint (pattern + element). Re-runs update matching threats in place and
+              keep their status, notes, assignee and Jira link.
+            </Step>
+          </Steps>
+          <Tip>
+            With no AI provider connected, analysis can run in <strong>library mode</strong>: the candidates
+            are kept as they are. It&apos;s also what the demo seed uses.
+          </Tip>
+        </DocSection>
+
+        <DocSection id="results" title="Reading the results">
+          <DocTable
+            headers={["Field", "Meaning"]}
+            rows={[
+              ["Engine · category", "e.g. Privacy · Data disclosure, AI · LLM01 Prompt injection; plain STRIDE category for security threats"],
+              ["Element", "The diagram element or flow the threat applies to"],
+              ["Severity", "Critical / High / Medium / Low from likelihood × impact (High+High = Critical)"],
+              ["CWE / CAPEC", "Weakness and attack-pattern references; click to open MITRE's page"],
+              ["Mitigation", "What to change, specific to your stack after AI review"],
+              ["Compliance", "Mapped controls (PCI DSS, GDPR, ISO 27001, NIST CSF, SOC 2); filter on the Issues page"],
+            ]}
+          />
+          <P>
+            The <strong>System risk</strong> badge (0–100) summarises open and in-progress threats weighted by
+            severity: one open critical ≈ 12, a backlog of twenty ≈ 92. Resolving or accepting threats lowers it.
+          </P>
+        </DocSection>
+
+        <DocSection id="managing" title="Managing threats">
+          <DocTable
+            headers={["Status", "Use when"]}
+            rows={[
+              ["Open", "Not started"],
+              ["In progress", "Someone is working on the mitigation"],
+              ["Resolved", "Mitigated and verified"],
+              ["Accepted", "Risk knowingly accepted (add a note why)"],
+            ]}
+          />
+          <P>
+            Assign threats, add notes, push them to Jira, and discuss the model in the
+            <strong> Comments</strong> tab. <strong>Add Threat</strong> records a threat the analysis missed;
+            manual threats are never changed or removed by re-runs.
+          </P>
         </DocSection>
 
         <DocSection id="rerun" title="Re-running analysis">
           <P>
-            If your system changes significantly, you can re-run the STRIDE analysis to get an
-            updated set of threats.
+            Run again after changing the diagram (<strong>Confirm &amp; analyse</strong>) or the form
+            (<strong>Edit &amp; Re-run</strong>). Threats that no longer apply are removed only if nobody has
+            touched them (still open, unassigned, not in Jira); otherwise they stay for you to decide.
           </P>
-          <Steps>
-            <Step number={1} title="Open the threat model">Navigate to the threat model page.</Step>
-            <Step number={2} title="Click Re-run Analysis">Click the <strong>Re-run Analysis</strong> button.</Step>
-            <Step number={3} title="Wait for results">The AI generates a new set of threats. Manual threats are preserved. For AI-generated threats, existing mitigation progress is carried over to threats with matching titles.</Step>
-          </Steps>
-          <Warning>
-            Re-running analysis <strong>replaces</strong> all AI-generated threats. Download an export
-            before re-running if you need a record of the previous analysis.
-          </Warning>
-          <Note>
-            Re-running analysis requires the <strong>Security Champion</strong> role or higher.
-          </Note>
+          <Warning>Pattern-based threats are matched across runs; threats the AI added on its own are matched by title, so a reworded one can appear as new.</Warning>
         </DocSection>
 
-        <DocSection id="comments" title="Comments & collaboration">
+        <DocSection id="exports" title="Exports">
+          <DocTable
+            headers={["Export", "Use"]}
+            rows={[
+              ["PDF: detailed, executive, trends", "Reports for reviewers and leadership"],
+              ["CSV", "Spreadsheets and other tools"],
+              ["Threat model JSON", "Diagram, threats, CWE/CAPEC and compliance mapping in one document"],
+              ["AGENTS.md, CLAUDE.md, Cursor rule, Copilot instructions", "Open mitigations as rules for AI coding agents, so generated code follows the threat model"],
+            ]}
+          />
+        </DocSection>
+
+        <DocSection id="drift" title="Out-of-date models">
           <P>
-            Any team member with access to a project can leave comments on a threat model to
-            collaborate, ask questions, or document decisions.
+            When a linked repository&apos;s architecture changes (new services, newly public services, new
+            connections or third-party dependencies), the threat model shows an
+            <strong> &quot;architecture changed&quot;</strong> banner listing the changes. Update the diagram and
+            confirm it to clear the banner. See <a className="text-blue-600 hover:underline" href="/docs/repositories">Repositories &amp; PR checks</a>.
           </P>
-          <Steps>
-            <Step number={1} title="Scroll to the Comments section">Comments are at the bottom of the threat model detail page.</Step>
-            <Step number={2} title="Type your comment">Enter text in the comment box (max 2,000 characters).</Step>
-            <Step number={3} title="Submit">Click <strong>Add Comment</strong>. Comments are shown in chronological order with author name and timestamp.</Step>
-          </Steps>
         </DocSection>
       </div>
-
       <OnThisPage links={TOC} />
     </div>
   )

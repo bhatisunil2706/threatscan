@@ -1,6 +1,30 @@
 {
   "name": "threatscan",
   "version": "0.1.0",
+  "description": "Open-source, diagram-first threat modeling: STRIDE, LINDDUN privacy and AI-security analysis grounded in CWE/CAPEC, with PR checks and drift alerts.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bhatisunil2706/threatscan.git"
+  },
+  "homepage": "https://github.com/bhatisunil2706/threatscan#readme",
+  "bugs": {
+    "url": "https://github.com/bhatisunil2706/threatscan/issues"
+  },
+  "keywords": [
+    "threat-modeling",
+    "stride",
+    "linddun",
+    "appsec",
+    "security",
+    "owasp",
+    "mitre-atlas",
+    "llm-security",
+    "nextjs"
+  ],
+  "engines": {
+    "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
+  },
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -14,7 +38,8 @@
     "postinstall": "prisma generate",
     "test": "tsx --test 'src/**/__tests__/*.test.ts'",
     "eval": "tsx scripts/eval-analysis.ts",
-    "seed:demo": "tsx scripts/seed-demo.ts"
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@anthropic-ai/bedrock-sdk": "^1.2.0",

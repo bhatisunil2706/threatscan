@@ -9,9 +9,8 @@ const TOC = [
   { id: "slack",             label: "Slack" },
   { id: "slack-setup",       label: "Setting up Slack",        sub: true },
   { id: "slack-events",      label: "Notification events",     sub: true },
+  { id: "git-hosts",         label: "GitHub, GitLab, Bitbucket" },
   { id: "ai-provider",       label: "AI Provider" },
-  { id: "ai-setup",          label: "Configuring AI",          sub: true },
-  { id: "ai-providers-list", label: "Supported providers",     sub: true },
   { id: "sso",               label: "Single Sign-On (SSO)" },
   { id: "sso-setup",         label: "Configuring SSO",         sub: true },
   { id: "sso-providers",     label: "Supported IdPs",          sub: true },
@@ -25,21 +24,22 @@ export default function IntegrationsDocsPage() {
       <div className="flex-1 min-w-0">
         <PageHeader
           title="Integrations"
-          description="Connect ThreatScan to external tools: push threats to Jira, receive Slack notifications, configure the AI provider that powers analysis, and enable Single Sign-On for your organisation."
+          description="Connect ThreatScan to external tools: Git hosts for repository scans and PR checks, Jira, Slack, the AI provider, and Single Sign-On."
         />
 
         {/* ── Overview ──────────────────────────────── */}
         <DocSection id="overview" title="Overview">
           <P>
-            ThreatScan supports four categories of integrations. All are managed from
+            All integrations are managed from
             <strong> Dashboard → Integrations</strong> (visible only to Admins).
           </P>
           <DocTable
             headers={["Integration", "Purpose"]}
             rows={[
+              ["GitHub / GitLab / Bitbucket", "Repository scans, pull-request checks and architecture-drift alerts"],
               ["Jira",        "Push individual threats as Bug issues into a Jira project"],
               ["Slack",       "Send real-time notifications to a Slack channel via an Incoming Webhook"],
-              ["AI Provider", "Choose and configure the AI model that powers STRIDE analysis and TM Checker"],
+              ["AI Provider", "The model that reviews threats, judges pull requests and suggests topology"],
               ["SSO",         "Allow users to sign in via Google, Okta, Azure AD, or any OIDC-compatible IdP"],
             ]}
           />
@@ -147,58 +147,36 @@ export default function IntegrationsDocsPage() {
           </DocSubSection>
         </DocSection>
 
+        {/* ── Git hosts ─────────────────────────────── */}
+        <DocSection id="git-hosts" title="GitHub, GitLab and Bitbucket">
+          <P>
+            Git hosts power <strong>Scan Repo</strong> in the threat model wizard, pull-request checks and
+            architecture-drift alerts. Connect any combination of them.
+          </P>
+          <DocTable
+            headers={["Host", "Credential", "Optional"]}
+            rows={[
+              ["GitHub", "Fine-grained personal access token (Contents read; Pull requests read & write; Metadata read)", "Organisation; API base URL for GitHub Enterprise Server"],
+              ["GitLab", "Personal or group access token (read_api; api to comment)", "Group; instance URL for self-managed GitLab"],
+              ["Bitbucket Cloud", "Workspace, username and app password (Repositories read)", "Webhook secret"],
+            ]}
+          />
+          <P>
+            Each card has <strong>Save &amp; Test Connection</strong>, which lists the repositories the
+            credential can see. Set a <strong>webhook secret</strong> to enable PR checks and drift alerts; see
+            <a className="text-blue-600 hover:underline" href="/docs/repositories"> Repositories &amp; PR checks</a>.
+          </P>
+          <Note>Secrets are shown masked after saving. Saving the form again without retyping them keeps the stored values.</Note>
+        </DocSection>
+
         {/* ── AI Provider ───────────────────────────── */}
         <DocSection id="ai-provider" title="AI Provider">
           <P>
-            The AI Provider integration lets admins choose which AI model powers STRIDE threat analysis
-            and the TM Checker feature. Settings saved here override the server's environment variable defaults.
+            The AI provider reviews threats, judges pull requests and powers wizard suggestions. Supported:
+            OpenAI, Anthropic, GitHub Copilot, Amazon Bedrock, Ollama and OpenAI-compatible servers. Setup,
+            the data each feature sends, and library mode are covered in
+            <a className="text-blue-600 hover:underline" href="/docs/ai-configuration"> AI Configuration</a>.
           </P>
-
-          <DocSubSection id="ai-setup" title="Configuring the AI provider">
-            <Steps>
-              <Step number={1} title="Open Integrations">
-                Go to <strong>Dashboard → Integrations</strong> and scroll to the <strong>AI Provider</strong> section.
-              </Step>
-              <Step number={2} title="Select a provider">
-                Click one of the provider buttons: <strong>OpenAI</strong>, <strong>Anthropic</strong>,
-                or <strong>GitHub Copilot</strong>.
-              </Step>
-              <Step number={3} title="Enter your API key">
-                Paste the API key for the selected provider.
-                <DocTable
-                  headers={["Provider", "Key format", "Where to get it"]}
-                  rows={[
-                    ["OpenAI",         "sk-...",      "platform.openai.com → API keys"],
-                    ["Anthropic",      "sk-ant-...",  "console.anthropic.com → API keys"],
-                    ["GitHub Copilot", "ghu_...",     "github.com → Settings → Developer settings → Personal access tokens"],
-                  ]}
-                />
-              </Step>
-              <Step number={4} title="Override the model (optional)">
-                Leave <strong>Model override</strong> blank to use the provider default, or enter a
-                specific model ID (e.g. <code>gpt-4o</code>, <code>claude-3-5-sonnet-20241022</code>).
-              </Step>
-              <Step number={5} title="Save">
-                Click <strong>Save Settings</strong>. All new analyses will use the configured provider immediately.
-              </Step>
-            </Steps>
-            <Tip>
-              If no AI Provider integration is saved, ThreatScan falls back to API keys set in the
-              server environment variables (<code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>,
-              <code> GITHUB_COPILOT_TOKEN</code>). The database-stored key takes precedence when present.
-            </Tip>
-          </DocSubSection>
-
-          <DocSubSection id="ai-providers-list" title="Supported providers">
-            <DocTable
-              headers={["Provider", "Models available"]}
-              rows={[
-                ["OpenAI",         "gpt-4o (default), gpt-4-turbo, gpt-3.5-turbo, and others"],
-                ["Anthropic",      "claude-3-5-sonnet-20241022 (default), claude-3-haiku, and others"],
-                ["GitHub Copilot", "Uses your organisation's GitHub Copilot subscription"],
-              ]}
-            />
-          </DocSubSection>
         </DocSection>
 
         {/* ── SSO ───────────────────────────────────── */}

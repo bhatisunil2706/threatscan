@@ -9,6 +9,7 @@ const NAV = [
   { href: "/docs/get-started",        label: "Get Started" },
   { href: "/docs/projects",           label: "Projects" },
   { href: "/docs/threat-modeling",    label: "Threat Modeling" },
+  { href: "/docs/repositories",       label: "Repositories & PR Checks" },
   { href: "/docs/tm-checker",         label: "TM Checker" },
   { href: "/docs/integrations",       label: "Integrations" },
   { href: "/docs/dashboard",          label: "Dashboard & Reporting" },

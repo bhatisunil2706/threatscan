@@ -7,7 +7,7 @@ const SECTIONS = [
     href: "/docs/get-started",
     icon: <Shield className="w-5 h-5 text-blue-600" />,
     title: "Get Started",
-    description: "Create your first project, run your first threat model, and understand the results.",
+    description: "Install, sign in, explore the demo projects and run your first threat model.",
   },
   {
     href: "/docs/projects",
@@ -19,7 +19,7 @@ const SECTIONS = [
     href: "/docs/threat-modeling",
     icon: <ShieldCheck className="w-5 h-5 text-blue-600" />,
     title: "Threat Modeling",
-    description: "Step-by-step wizard, STRIDE analysis output, managing threats and mitigation.",
+    description: "Data-flow diagrams, STRIDE, privacy and AI engines, reading results and managing threats.",
   },
   {
     href: "/docs/tm-checker",
@@ -31,7 +31,7 @@ const SECTIONS = [
     href: "/docs/integrations",
     icon: <Plug className="w-5 h-5 text-blue-600" />,
     title: "Integrations",
-    description: "Connect Jira to push threats as issues and Slack for real-time notifications.",
+    description: "GitHub, GitLab, Bitbucket, Jira, Slack, AI providers and SSO.",
   },
   {
     href: "/docs/dashboard",
@@ -49,7 +49,7 @@ const SECTIONS = [
     href: "/docs/ai-configuration",
     icon: <Cpu className="w-5 h-5 text-blue-600" />,
     title: "AI Configuration",
-    description: "Connect OpenAI, Anthropic, or GitHub Copilot to power your threat analysis.",
+    description: "OpenAI, Anthropic, Copilot, Bedrock, Ollama or any OpenAI-compatible server, and what data is sent.",
   },
 ]
 
@@ -58,7 +58,7 @@ export default function DocsHome() {
     <div className="max-w-3xl">
       <PageHeader
         title="Welcome to ThreatScan"
-        description="ThreatScan is an AI-powered threat modeling platform that helps security and engineering teams identify, prioritise, and mitigate security threats during the design phase — before code ships."
+        description="ThreatScan is an open-source threat modeling platform. Confirm a data-flow diagram of your system, analyse it for application-security, privacy and AI threats grounded in CWE, CAPEC and OWASP, and keep the model current with pull-request checks and drift alerts."
       />
 
       {/* What it does */}

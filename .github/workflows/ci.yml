@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+  NEXTAUTH_SECRET: ci-only-not-a-secret
+
+jobs:
+  check:
+    name: Typecheck, test, build
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run eval
+      - name: Lint
+        run: npm run lint
+        # Older pages still have lint errors; fix them before making this blocking
+        continue-on-error: true
+      - run: npm run build
+
+  database:
+    name: Migrations and demo seed
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: threatscan
+          POSTGRES_PASSWORD: threatscan_password
+          POSTGRES_DB: threatscan
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U threatscan"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://threatscan:threatscan_password@localhost:5432/threatscan?schema=public
+      PGPASSWORD: threatscan_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Apply all migrations to an empty database
+        run: npx prisma migrate deploy
+      - name: Create an admin user
+        run: >-
+          psql -h localhost -U threatscan -d threatscan -c
+          "insert into users (id, email, name, password, \"globalRole\", scope, \"createdAt\", \"updatedAt\")
+          values ('ci-admin', 'admin@example.test', 'CI Admin', 'x', 'ADMIN', 'ENTIRE_ORG', now(), now())"
+      - name: Demo seed (and re-run with --reset)
+        run: npm run seed:demo && npm run seed:demo -- --reset

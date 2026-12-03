@@ -2,7 +2,7 @@ import { getToken } from "next-auth/jwt"
 import { prisma } from "@/lib/prisma"
 import type { NextRequest } from "next/server"
 
-// ─── Role definitions (matches OX Security model) ────────────────────────────
+// ─── Role definitions ─────────────────────────────────────────────────────────
 
 export const ROLE_LABELS: Record<string, string> = {
   ADMIN:             "Admin",

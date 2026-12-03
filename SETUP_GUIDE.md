@@ -1,296 +1,109 @@
-# ThreatScan Setup Guide
+# ThreatScan setup guide
 
-## What We've Built - Phase 1 Complete! ✅
+The quickest path is `./setup.sh` (see the [README](README.md)). This guide covers the same steps by hand, plus troubleshooting.
 
-You now have a fully functional foundation for the ThreatScan AI-powered threat modeling tool:
+## 1. Prerequisites
 
-### ✅ Completed Features
+| Tool | Version | Check |
+|---|---|---|
+| Node.js | 22 LTS (or 20.19+, 24+) | `node -v` |
+| Docker | Docker Desktop or Engine with Compose | `docker compose version` |
+| npm | comes with Node | `npm -v` |
 
-1. **Next.js 14 Application**
-   - TypeScript configured
-   - App Router architecture
-   - Tailwind CSS styling
-   - shadcn/ui component library
-
-2. **Database Schema (Prisma + PostgreSQL)**
-   - Users with authentication
-   - Teams with role-based access (Admin, Security Lead, Developer)
-   - Projects with status tracking
-   - Threat Models with comprehensive fields
-   - Threats with STRIDE categorization
-   - Comments for collaboration
-
-3. **Authentication System (NextAuth.js)**
-   - Email/password login
-   - User registration
-   - Protected dashboard routes
-   - Session management
-
-4. **Dashboard UI**
-   - Responsive sidebar navigation
-   - User profile dropdown
-   - Dashboard overview page
-   - Authentication pages (login/register)
-
-5. **Docker Configuration**
-   - PostgreSQL container setup
-   - Application containerization
-   - docker-compose for easy deployment
-
-6. **Developer Experience**
-   - Environment configuration
-   - Comprehensive README
-   - Database helper scripts
-   - TypeScript type safety
-
----
-
-## Next Steps to Get Running
-
-### Step 1: Install Docker Desktop
-
-If you haven't already, download and install Docker Desktop:
-- **macOS**: https://www.docker.com/products/docker-desktop
-- After installation, open Docker Desktop and ensure it's running
-
-### Step 2: Start the Database
+Prisma 7 refuses to install on unsupported Node versions, including odd releases such as 23. With Homebrew on macOS:
 
 ```bash
-cd /Users/sunil.bhati/Documents/threatmodelling
+brew install node@22
+brew unlink node
+brew link --overwrite --force node@22
+hash -r && node -v
+```
 
-# Start PostgreSQL
+With nvm: `nvm install 22 && nvm use 22` (the repository has an `.nvmrc`).
+
+## 2. Configure
+
+```bash
+cp .env.example .env
+sed -i.bak "s|generate-a-secure-random-secret-here|$(openssl rand -base64 32)|" .env && rm .env.bak
+```
+
+Run the `sed` command as **one line**: if it wraps, the secret isn't written.
+
+## 3. Start PostgreSQL
+
+```bash
 docker compose up postgres -d
-
-# Verify it's running
-docker compose ps
 ```
 
-### Step 3: Initialize the Database
+If another PostgreSQL already uses port 5432 (common with Homebrew), publish the container on 5433 and point `.env` at it:
 
 ```bash
-# Push the schema to the database
-npm run db:push
+POSTGRES_PORT=5433 docker compose up postgres -d
+# in .env: DATABASE_URL="postgresql://threatscan:threatscan_password@localhost:5433/threatscan?schema=public"
 ```
 
-### Step 4: Generate a Secure NextAuth Secret
+You can also put `POSTGRES_PORT=5433` in `.env` so Compose picks it up every time.
+
+## 4. Install and migrate
 
 ```bash
-# On macOS/Linux
-openssl rand -base64 32
+npm install
+npx prisma migrate deploy
 ```
 
-Copy the output and update your `.env` file:
+`migrate deploy` should end with "All migrations have been successfully applied".
 
-```env
-NEXTAUTH_SECRET="paste-the-generated-secret-here"
-```
-
-### Step 5: Start the Development Server
+## 5. Run
 
 ```bash
 npm run dev
 ```
 
-Open http://localhost:3000 in your browser.
+Open http://localhost:3000 and register. The first account becomes the **Admin**; sign-up then closes unless `ALLOW_SELF_REGISTRATION=true`. Admins add other users under **Users**; new users set their own password at first sign-in.
 
-### Step 6: Create Your First Account
+## 6. Optional: demo data
 
-1. Navigate to http://localhost:3000
-2. You'll be redirected to the dashboard (which requires login)
-3. Click "Sign up" to create an account
-4. After registration, log in with your credentials
-5. You'll see the ThreatScan dashboard!
-
----
-
-## What's Next - Phase 2 Preview
-
-The next phase will implement:
-
-### Projects Module
-- Create/edit/delete projects
-- Project listing page
-- Project detail view
-
-### Threat Model Input Wizard
-- Step-by-step form for required inputs:
-  - System description
-  - Architecture diagrams (Mermaid support)
-  - Data flow diagrams
-  - Technology stack selection
-  - Data classification
-  - User roles & authentication
-  - External dependencies
-  - Compliance requirements
-  - Deployment model
-- Input templates for common architectures
-
-### AI Integration Foundation
-- Multi-provider abstraction layer
-- OpenAI integration
-- Anthropic integration
-- Provider selection per project
-
----
-
-## Useful Commands
-
-### Database
 ```bash
-# Generate Prisma Client
-npm run db:generate
-
-# Push schema changes
-npm run db:push
-
-# Open Prisma Studio (visual database editor)
-npm run db:studio
-
-# Create a migration
-npm run db:migrate
+npm run seed:demo            # three demo projects, owned by the first Admin
+npm run seed:demo -- --reset # recreate them (only projects named "Demo: …" are removed)
 ```
 
-### Docker
-```bash
-# Start all services
-docker compose up -d
+## 7. Connect an AI provider
 
-# Start only database
-docker compose up postgres -d
+Under **Integrations → AI Provider**, choose one:
 
-# Stop all services
-docker compose down
+| Provider | What you need |
+|---|---|
+| OpenAI / Anthropic / GitHub Copilot | API key; model optional |
+| Ollama (local) | Endpoint, e.g. `http://localhost:11434`; model name |
+| OpenAI-compatible (vLLM, LM Studio, gateways) | Endpoint (`…/v1`), model, key if required |
+| Amazon Bedrock | AWS region and model id; credentials from the server's AWS chain with `bedrock:InvokeModel` |
 
-# View logs
-docker compose logs -f
+Without a provider, analysis can still run in library-only mode, and the demo seed uses it.
 
-# Restart services
-docker compose restart
-```
+## 8. Optional integrations
 
-### Development
-```bash
-# Start dev server
-npm run dev
-
-# Build for production
-npm run build
-
-# Start production server
-npm start
-
-# Run linter
-npm run lint
-```
-
----
-
-## Database Schema Overview
-
-### User
-- id, email, name, password
-- Created projects, team memberships, comments
-
-### Team
-- id, name, description
-- Members with roles, associated projects
-
-### TeamMember
-- Links users to teams with roles (Admin, Security Lead, Developer)
-
-### Project
-- id, name, description, status
-- Creator, team, threat models
-- Status: Draft → In Review → Approved → Archived
-
-### ThreatModel
-- System description, diagrams, tech stack
-- AI analysis results (STRIDE)
-- Review status and workflow
-
-### Threat
-- STRIDE categorized threats
-- Risk level, likelihood, impact
-- Mitigation status tracking
-
-### Comment
-- Collaboration on threat models
-- User and timestamp tracking
-
----
-
-## Project Structure
-
-```
-/Users/sunil.bhati/Documents/threatmodelling/
-├── prisma/
-│   └── schema.prisma              # Database schema
-├── src/
-│   ├── app/
-│   │   ├── (auth)/
-│   │   │   ├── login/            # Login page
-│   │   │   └── register/         # Registration page
-│   │   ├── (dashboard)/
-│   │   │   ├── dashboard/        # Main dashboard
-│   │   │   └── layout.tsx        # Dashboard layout with nav
-│   │   ├── api/
-│   │   │   └── auth/
-│   │   │       ├── [...nextauth]/ # NextAuth handler
-│   │   │       └── register/     # Registration API
-│   │   ├── layout.tsx            # Root layout
-│   │   └── page.tsx              # Redirects to dashboard
-│   ├── components/
-│   │   ├── ui/                   # shadcn/ui components
-│   │   └── auth/                 # Auth provider
-│   ├── lib/
-│   │   ├── auth/
-│   │   │   └── config.ts         # NextAuth configuration
-│   │   ├── prisma.ts             # Prisma client
-│   │   └── utils.ts              # Utility functions
-│   └── types/
-│       └── next-auth.d.ts        # NextAuth type extensions
-├── docker-compose.yml
-├── Dockerfile
-├── .env
-├── .env.example
-├── README.md
-└── SETUP_GUIDE.md                # This file
-```
-
----
+- **GitHub / GitLab / Bitbucket** (Integrations page): repository scanning in the new-threat-model wizard, PR checks and drift alerts. Set a webhook secret and add the webhook shown on the card.
+- **Jira**: push threats as issues.
+- **Slack**: incoming webhook for analysis, critical-threat and drift notifications.
 
 ## Troubleshooting
 
-### Database Connection Issues
+| Symptom | Fix |
+|---|---|
+| `Prisma only supports Node.js versions 20.19+, 22.12+, 24.0+` | Switch to Node 22 (step 1), then `rm -rf node_modules && npm install`. |
+| `Cannot find module 'dotenv/config'` when running Prisma | `npm install` didn't finish; fix Node first. Don't accept `npx` offering to install another Prisma version. |
+| `P1010: User was denied access` | Prisma is reaching a different PostgreSQL on that port. Use `POSTGRES_PORT=5433` (step 3). |
+| `P3018 … relation "diagrams" does not exist` | You're on an old checkout; pull `main`, then `npx prisma migrate resolve --rolled-back 20260522000000_diagram_threat_model_tag` and `npx prisma migrate deploy`. |
+| Login works but pages redirect to `/change-password` | The account was created by an Admin with a temporary password; set a new one. |
+| Analysis fails | Check **Integrations → AI Provider**; the error detail is shown on the diagram page. |
 
-If you see "Can't reach database server":
-1. Ensure Docker Desktop is running
-2. Check if PostgreSQL container is up: `docker compose ps`
-3. Verify DATABASE_URL in `.env` matches docker-compose.yml
+## Useful commands
 
-### NextAuth Errors
-
-If you see "Invalid session" or auth errors:
-1. Ensure NEXTAUTH_SECRET is set in `.env`
-2. Ensure NEXTAUTH_URL matches your app URL
-3. Clear browser cookies and try again
-
-### Prisma Generation Errors
-
-If you see Prisma Client errors:
-1. Run `npm run db:generate` to regenerate the client
-2. Restart your dev server
-3. Check that schema.prisma has no syntax errors
-
----
-
-## Support
-
-Phase 1 is complete! You have a solid foundation for building the AI threat modeling features in Phase 2.
-
-For questions or issues:
-1. Check the main README.md
-2. Review this setup guide
-3. Check Prisma docs: https://www.prisma.io/docs
-4. Check NextAuth docs: https://next-auth.js.org
-5. Check Next.js docs: https://nextjs.org/docs
+```bash
+npx prisma studio                 # browse the database
+docker compose logs -f postgres   # database logs
+docker compose down               # stop (data stays in the volume)
+docker compose down -v            # stop and delete the database volume
+```

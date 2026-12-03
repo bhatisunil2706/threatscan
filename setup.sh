@@ -1,97 +1,71 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# ThreatScan local setup: checks prerequisites, creates .env, starts PostgreSQL,
+# installs dependencies, applies migrations and (optionally) loads demo data.
+#
+#   ./setup.sh            # full setup
+#   ./setup.sh --demo     # also load demo projects after you've registered
+#   POSTGRES_PORT=5433 ./setup.sh   # if a local Postgres already uses 5432
+set -euo pipefail
 
-# ThreatForge Quick Start Script
-# This script helps you get ThreatForge up and running quickly
+PORT="${POSTGRES_PORT:-5432}"
+ok()   { printf "\033[32m✔\033[0m %s\n" "$1"; }
+warn() { printf "\033[33m!\033[0m %s\n" "$1"; }
+fail() { printf "\033[31m✘\033[0m %s\n" "$1"; exit 1; }
 
-set -e
+echo "ThreatScan setup"
+echo
 
-echo "🛡️  ThreatForge Setup Assistant"
-echo "================================"
-echo ""
+# ── Node.js: Prisma 7 supports 20.19+, 22.12+ and 24+ (not odd releases like 23) ──
+command -v node >/dev/null || fail "Node.js not found. Install Node 22 LTS (https://nodejs.org or 'brew install node@22')."
+NODE_V="$(node -p 'process.versions.node')"
+node -e '
+  const [maj, min] = process.versions.node.split(".").map(Number);
+  const ok = (maj === 20 && min >= 19) || (maj === 22 && min >= 12) || maj >= 24 && maj % 2 === 0;
+  process.exit(ok ? 0 : 1)
+' || fail "Node $NODE_V is not supported by Prisma. Use Node 22 LTS (see .nvmrc)."
+ok "Node $NODE_V"
 
-# Check if Docker is running
-if ! docker info > /dev/null 2>&1; then
-    echo "❌ Docker is not running!"
-    echo "Please install and start Docker Desktop:"
-    echo "https://www.docker.com/products/docker-desktop"
-    echo ""
-    exit 1
-fi
+# ── Docker ──
+command -v docker >/dev/null || fail "Docker not found. Install Docker Desktop: https://www.docker.com/products/docker-desktop"
+docker info >/dev/null 2>&1 || fail "Docker is not running. Start Docker Desktop and run this again."
+ok "Docker is running"
 
-echo "✅ Docker is running"
-
-# Check if .env exists
+# ── .env ──
 if [ ! -f .env ]; then
-    echo ""
-    echo "📝 Creating .env file from .env.example..."
-    cp .env.example .env
-    
-    # Generate a random secret
-    SECRET=$(openssl rand -base64 32)
-    
-    # Update the .env file with the generated secret
-    if [[ "$OSTYPE" == "darwin"* ]]; then
-        sed -i '' "s/generate-a-secure-random-secret-here/$SECRET/" .env
-    else
-        sed -i "s/generate-a-secure-random-secret-here/$SECRET/" .env
-    fi
-    
-    echo "✅ Created .env file with generated NEXTAUTH_SECRET"
-    echo ""
-    echo "⚠️  IMPORTANT: Add your AI provider API keys to .env:"
-    echo "   - OPENAI_API_KEY"
-    echo "   - ANTHROPIC_API_KEY"
-    echo ""
+  cp .env.example .env
+  SECRET="$(openssl rand -base64 32)"
+  # portable in-place edit (macOS and Linux)
+  sed -i.bak "s|generate-a-secure-random-secret-here|${SECRET}|" .env && rm -f .env.bak
+  if [ "$PORT" != "5432" ]; then
+    sed -i.bak "s|@localhost:5432/|@localhost:${PORT}/|" .env && rm -f .env.bak
+  fi
+  ok "Created .env with a random NEXTAUTH_SECRET"
 else
-    echo "✅ .env file exists"
+  ok ".env already exists (left unchanged)"
 fi
 
-# Check if node_modules exists
-if [ ! -d "node_modules" ]; then
-    echo ""
-    echo "📦 Installing dependencies..."
-    npm install
-    echo "✅ Dependencies installed"
-else
-    echo "✅ Dependencies already installed"
+# ── PostgreSQL ──
+if lsof -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1 && ! docker compose ps --status running postgres 2>/dev/null | grep -q postgres; then
+  warn "Something else is listening on port $PORT. Re-run with POSTGRES_PORT=5433 ./setup.sh (and use that port in .env)."
+fi
+POSTGRES_PORT="$PORT" docker compose up postgres -d
+printf "  waiting for PostgreSQL"
+until docker compose exec -T postgres pg_isready >/dev/null 2>&1; do printf "."; sleep 1; done
+echo
+ok "PostgreSQL is ready on localhost:$PORT"
+
+# ── Dependencies and database ──
+npm install
+ok "Dependencies installed"
+npx prisma migrate deploy
+ok "Database migrated"
+
+if [ "${1:-}" = "--demo" ]; then
+  npm run seed:demo
 fi
 
-# Start PostgreSQL
-echo ""
-echo "🐘 Starting PostgreSQL database..."
-docker compose up postgres -d
-
-# Wait for PostgreSQL to be ready
-echo "⏳ Waiting for PostgreSQL to be ready..."
-sleep 5
-
-# Check if database is ready
-until docker compose exec -T postgres pg_isready -U threatforge > /dev/null 2>&1; do
-    echo "   Still waiting..."
-    sleep 2
-done
-
-echo "✅ PostgreSQL is ready"
-
-# Generate Prisma Client
-echo ""
-echo "🔧 Generating Prisma Client..."
-npm run db:generate
-
-# Push schema to database
-echo ""
-echo "🗄️  Pushing schema to database..."
-npm run db:push
-
-echo ""
-echo "================================"
-echo "🎉 Setup Complete!"
-echo "================================"
-echo ""
-echo "To start the development server:"
-echo "  npm run dev"
-echo ""
-echo "Then open http://localhost:3000 in your browser"
-echo ""
-echo "📚 Check SETUP_GUIDE.md for detailed instructions"
-echo ""
+echo
+echo "Next:"
+echo "  npm run dev                 # then open http://localhost:3000"
+echo "  Register — the first account becomes Admin."
+echo "  npm run seed:demo           # optional: demo projects (after registering)"
