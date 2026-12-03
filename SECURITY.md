@@ -5,35 +5,25 @@
 Please report (suspected) security vulnerabilities privately through
 **[GitHub's private reporting](https://github.com/bhatisunil2706/threatscan/security/advisories/new)**, not in a
 public issue. You will receive a response within 48 hours. If the issue is confirmed, a patch will be released as
-soon as possible, depending on complexity. You'll be credited in the advisory unless you ask not to be.
-
-Helpful details: the affected commit, how ThreatScan was deployed, steps to reproduce or a proof of concept, and the
-impact you expect.
+soon as possible, depending on complexity.
 
 ## Supported versions
 
-Only the latest commit on `main` receives security fixes. Watch the repository to hear about them.
-
-## Scope
-
-In scope: the application code in this repository (API routes, authentication and access control, webhooks,
-integrations, the analysis engine and the Docker setup). Out of scope: vulnerabilities in the third-party services
-ThreatScan connects to (AI providers, Git hosts, Jira, Slack), and findings that need an already compromised admin
-account or server.
+Only the latest release receives security fixes. Watch the repository's releases to hear about them.
 
 ## How ThreatScan protects your data
 
 | Area | Control |
 | --- | --- |
-| Access control | Four roles (Admin, Security Champion, Developer, Viewer) checked on every API route. Project data is also checked per project: users see only projects they own or belong to, unless they are Admin or Security Champion. |
-| Accounts | bcrypt password hashes (cost 12); sign-up is closed after the first Admin unless `ALLOW_SELF_REGISTRATION=true`; accounts created by an Admin must change their temporary password at first sign-in. |
-| Sign-in and abuse | Rate limits on sign-in (10 attempts per 15 minutes per email), registration, password changes and the expensive AI and scan endpoints. Client IPs are taken from proxy headers only for the number of hops set in `TRUSTED_PROXY_HOPS`. |
+| Access control | Five roles (Admin, Policy Manager, Security Champion, Developer, Read Only) are checked on every API route; Read Only accounts can't change projects, threat models, threats or integrations. Each user also has a project scope (whole organisation, own projects, or a custom list), checked on every project and threat-model request; only Admins bypass it. |
+| Accounts | bcrypt password hashes (cost 12). Sign-up closes once the first Admin exists unless `ALLOW_SELF_REGISTRATION=true`. Accounts created by an Admin must change their temporary password before any other page or API will answer. |
+| Sign-in and abuse | Rate limits on sign-in (10 attempts per 15 minutes per email), registration (10 per hour per IP), password changes, and every AI, scan, import and upload endpoint. Client IPs are read from proxy headers only for the number of hops set in `TRUSTED_PROXY_HOPS`. |
 | Sessions | Signed JWT sessions (NextAuth) in HttpOnly cookies, signed with `NEXTAUTH_SECRET`. |
-| Webhooks | GitHub and Bitbucket payloads are verified with HMAC-SHA256 signatures and GitLab with its secret token, all compared in constant time. Unsigned or wrongly signed requests are rejected. |
-| Secrets | API keys and tokens for AI providers and integrations are never returned to the browser: the API masks them, and a masked value sent back keeps the stored one. |
-| Outbound requests | User-supplied URLs (Jira, Git hosts, webhooks) must be HTTPS and must not point at private, loopback, link-local or cloud-metadata addresses (SSRF protection). |
-| AI analysis | AI is optional; library mode runs with no model at all. Analysis sends the form answers and diagram, PR checks send file paths and detected signals rather than the diff, and only repository diagrams send selected file contents (see "What is sent to the model" under Docs → AI Configuration). Model output must match a strict schema and is validated before it is stored, and every threat links back to a library pattern. |
-| Rendering | Diagrams are rendered with Mermaid in strict security mode; no user content is injected as raw HTML. |
+| Webhooks | GitHub and Bitbucket payloads are verified with HMAC-SHA256 signatures, GitLab with its secret token, all compared in constant time. Requests are refused when the signature is wrong or no secret is configured. |
+| Secrets | Organisation-wide integrations are visible only to Admins. AI keys, Git tokens, Bitbucket app passwords, webhook secrets, Jira tokens and SSO client secrets are masked in every API response; a masked value sent back keeps the stored one. |
+| Outbound requests | Jira, Slack and Git host URLs must be HTTPS and must not point at private, loopback, link-local or cloud-metadata addresses (SSRF protection). AI model server URLs may be private, because Ollama usually runs locally, but cloud-metadata addresses are refused. |
+| AI analysis | AI is optional: library mode needs no model. Threats come from the built-in library; the model can reject them and add at most six of its own, each tied to an element of the diagram. Every response must match a strict schema and is validated (one retry) before anything is stored. Analysis sends form answers and the diagram, and PR checks send file paths and detected signals, not the diff. Only repository diagrams send selected file contents (see "What is sent to the model" under Docs → AI Configuration). |
+| Rendering | Mermaid diagrams render in strict security mode, which sanitises the SVG; React's raw-HTML escape hatch (`dangerouslySetInnerHTML`) is not used anywhere. |
 | Browser hardening | Content Security Policy (`default-src 'self'`, `frame-ancestors 'self'`, `form-action 'self'`), HSTS, `X-Frame-Options`, `nosniff`, a strict referrer policy and a restrictive permissions policy. |
 | Supply chain | CI runs type checks, unit tests, the engine evaluation, a production build and database migrations on every pull request; Dependabot keeps npm packages and GitHub Actions current. |
 | Operations | The Docker image runs as a non-root user; Docker Compose binds Postgres to localhost only. |
@@ -47,7 +37,11 @@ We'd rather you know these up front:
 - **Rate limits are kept in memory**, so they reset on restart and aren't shared between several app instances.
 - **Sessions are stateless JWTs**: they can't be revoked individually before they expire. Rotating
   `NEXTAUTH_SECRET` signs everyone out.
-- **No two-step verification or single sign-on yet.**
+- **Slack webhook URLs are not masked.** They are shown in full to whoever can manage that integration (Admins for
+  organisation-wide Slack; project owners, Admins and Policy Managers for project Slack).
+- **Read Only accounts can still create, edit and delete architecture diagrams** (Diagrams pages), including
+  AI-generated ones.
+- **No two-step verification or single sign-on yet.** SSO settings can be saved, but sign-in uses passwords only.
 - **The CSP allows inline scripts and styles**, which Next.js currently needs.
 
 Contributions on any of these are very welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
