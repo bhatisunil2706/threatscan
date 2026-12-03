@@ -31,11 +31,19 @@ test("unencrypted flow gets tampering and eavesdropping candidates", () => {
   assert.ok(keys.includes("stride.i.flow-eavesdropping"))
 })
 
-test("internet-facing payment API is scored higher than the same pattern internally", () => {
+test("scores move one step per piece of relevant evidence", () => {
   const cands = enumerateCandidates(dfd, ["STRIDE"])
+  // Payment API: access threat on a payment-tagged service keeps High impact, exposure isn't double-counted
   const api = cands.find((c) => c.elementId === nodeId("Payments API") && c.pattern.id === "stride.e.process-authz")!
-  assert.equal(api.likelihood, "High")
-  assert.equal(api.impact, "High")
+  assert.deepEqual([api.likelihood, api.impact], ["Medium", "High"])
+  // Unencrypted flow carrying financial data: likelihood raised once (internal), impact raised for sensitive data
+  const dbFlow = dfd.flows.find((f) => f.from === nodeId("Payments API") && f.to === nodeId("Payments DB"))!
+  const eav = cands.find((c) => c.elementId === dbFlow.id && c.pattern.id === "stride.i.flow-eavesdropping")!
+  assert.deepEqual([eav.likelihood, eav.impact], ["High", "High"])
+  // Encrypted user flow crossing the internet boundary: no likelihood raise for tampering
+  const userFlow = dfd.flows.find((f) => f.from.startsWith("user-") && f.encrypted === true)!
+  const tamper = cands.find((c) => c.elementId === userFlow.id && c.pattern.id === "stride.t.flow-integrity")!
+  assert.equal(tamper.likelihood, "Low")
 })
 
 test("library mode produces threats with library metadata and no AI", async () => {

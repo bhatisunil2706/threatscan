@@ -126,7 +126,11 @@ test("compliance: every tag has a title; privacy threats only carry privacy cont
   const privacy = complianceTagsFor({ framework: "LINDDUN", strideCategory: "INFORMATION_DISCLOSURE", libraryId: "linddun.nc.retention" })
   assert.ok(privacy.every((t) => t.startsWith("GDPR:") || t === "ISO27001:A.5.34"))
   assert.ok(privacy.includes("GDPR:Art. 5(1)(e)"))
-  const eav = complianceTagsFor({ framework: "STRIDE", strideCategory: "INFORMATION_DISCLOSURE", libraryId: "stride.i.flow-eavesdropping" })
+  const card = { personal: false, payment: true }
+  const eav = complianceTagsFor({ framework: "STRIDE", strideCategory: "INFORMATION_DISCLOSURE", libraryId: "stride.i.flow-eavesdropping", dataContext: card })
   assert.ok(eav.includes("PCI-DSS:Req 4"))
+  assert.ok(!eav.some((t) => t.startsWith("GDPR:")))             // card tokens, no personal data
+  const none = complianceTagsFor({ framework: "STRIDE", strideCategory: "SPOOFING", libraryId: "stride.s.process-missing-auth", dataContext: { personal: false, payment: false } })
+  assert.ok(none.length > 0 && none.every((t) => !t.startsWith("GDPR:") && !t.startsWith("PCI-DSS:")))
   assert.deepEqual(tagsForFramework("SOC2").sort(), ["SOC2:A1.2", "SOC2:CC6.1", "SOC2:CC6.7", "SOC2:CC7.2"])
 })

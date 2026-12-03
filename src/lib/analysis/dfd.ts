@@ -321,9 +321,8 @@ export function buildDraftDfd(input: DraftInput): Dfd {
       tech: [s.type],
       tags: inferTags(text, kind, s.type),
     }
-    if (kind === "datastore" && dataClasses.some((d) => PII_RE.test(d))) {
-      node.tags = [...new Set([...(node.tags ?? []), "pii" as NodeTag])]
-    }
+    // A store holds personal data if a flow into or out of it carries personal data
+    // (checked below once flows exist); a system handling PII somewhere doesn't make every store a PII store.
     nodes.push(node)
     byName.set(s.name.toLowerCase(), node)
   }
@@ -355,6 +354,15 @@ export function buildDraftDfd(input: DraftInput): Dfd {
       data: dataClasses.filter((d) => c.dataTransferred.toLowerCase().includes(d.toLowerCase())),
       encrypted: c.encrypted,
     })
+  }
+
+  // Stores (and caches/queues) touched by a flow carrying personal data are tagged pii
+  for (const n of nodes) {
+    if (n.kind !== "datastore" || n.tags?.includes("pii")) continue
+    const personal = flows.some(
+      (f) => (f.from === n.id || f.to === n.id) && ((f.data ?? []).some((d) => PII_RE.test(d)) || PII_RE.test(f.label))
+    )
+    if (personal) n.tags = [...(n.tags ?? []), "pii"]
   }
 
   // Users reach every internet-facing process (or the first process if none is marked)

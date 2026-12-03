@@ -18,7 +18,8 @@ test("service types map to element kinds and zones", () => {
   assert.equal(byName("Payments API").zoneId, "zone-dmz")
   assert.equal(byName("Stripe").kind, "external")
   assert.equal(byName("SendGrid").kind, "external")      // from externalDeps
-  assert.ok(byName("Payments DB").tags?.includes("pii")) // PII data class
+  assert.ok(byName("Payments DB").tags?.includes("pii"))      // a flow into it carries PII
+  assert.ok(!byName("Session Cache").tags?.includes("pii"))   // no personal data flows touch it
   assert.ok(byName("Payments API").tags?.includes("payment"))
   assert.equal(byName("Admin").tags?.includes("admin"), true)
 })
