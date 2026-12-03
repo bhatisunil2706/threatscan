@@ -36,7 +36,12 @@ export const authOptions: any = {
         const isCorrect = await bcrypt.compare(password, user.password)
         if (!isCorrect) throw new Error("Invalid credentials")
 
-        return { id: user.id, email: user.email, name: user.name }
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          mustChangePassword: user.mustChangePassword,
+        }
       },
     }),
   ],
@@ -46,6 +51,8 @@ export const authOptions: any = {
         token.id = user.id
         token.email = user.email
         token.name = user.name
+        // Checked by src/proxy.ts; cleared by signing in again after a password change
+        token.mustChangePassword = Boolean(user.mustChangePassword)
       }
       return token
     },

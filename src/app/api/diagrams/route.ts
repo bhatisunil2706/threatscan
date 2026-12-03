@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { getToken } from "next-auth/jwt"
 import { prisma } from "@/lib/prisma"
-import { getAuthContext, canRunAnalysis } from "@/lib/auth/rbac"
+import { getAuthContext, canRunAnalysis, canAccessProject, projectIdForThreatModel } from "@/lib/auth/rbac"
 import { rateLimit, getClientIp } from "@/lib/rate-limit"
 import {
   getBitbucketSettings,
@@ -27,8 +27,16 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
   const threatModelId = searchParams.get("threatModelId")
 
+  // Tagged diagrams are visible only to users who can see the threat model's project
+  if (threatModelId) {
+    const projectId = await projectIdForThreatModel(threatModelId)
+    if (!(await canAccessProject(authCtx, projectId))) {
+      return NextResponse.json({ error: "Threat model not found" }, { status: 404 })
+    }
+  }
+
   const where = threatModelId
-    ? { threatModelId }                        // all users can see tagged diagrams for a TM
+    ? { threatModelId }                        // access checked above
     : { createdById: authCtx.id }
 
   const diagrams = await prisma.diagram.findMany({
@@ -71,7 +79,7 @@ const generateSchema = z.union([
   // Single-repo mode
   z.object({
     diagramType: z.enum(["HLD", "LLD", "SEQUENCE", "ER", "DFD"]),
-    repoSlug: z.string().min(1).max(200),
+    repoSlug: z.string().min(1).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "Invalid repository slug"),
     repoFullName: z.string().optional(),
     branch: z.string().min(1).max(200).default("main"),
     projectKey: z.undefined().optional(),
@@ -79,7 +87,7 @@ const generateSchema = z.union([
   // Multi-repo (project) mode
   z.object({
     diagramType: z.enum(["HLD", "LLD", "SEQUENCE", "ER", "DFD"]),
-    projectKey: z.string().min(1).max(200),
+    projectKey: z.string().min(1).max(50).regex(/^[A-Za-z0-9_]+$/, "Invalid project key"),
     projectName: z.string().optional(),
     repoSlug: z.undefined().optional(),
   }),

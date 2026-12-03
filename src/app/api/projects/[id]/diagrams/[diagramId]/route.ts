@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { getAuthContext, canRunAnalysis, isAdmin } from "@/lib/auth/rbac"
+import { getAuthContext, canRunAnalysis, isAdmin, canAccessProject } from "@/lib/auth/rbac"
 import type { NextRequest } from "next/server"
 
 export const dynamic = "force-dynamic"
@@ -23,6 +23,9 @@ export async function DELETE(
   }
 
   const { id: projectId, diagramId } = await params
+  if (!(await canAccessProject(authCtx, projectId))) {
+    return NextResponse.json({ error: "Project not found" }, { status: 404 })
+  }
 
   const diagram = await prisma.projectDiagram.findUnique({
     where: { id: diagramId },

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { getAuthContext, isAdmin } from "@/lib/auth/rbac"
+import { getAuthContext, isAdmin, canAccessProject } from "@/lib/auth/rbac"
 import type { NextRequest } from "next/server"
 
 export const dynamic = "force-dynamic"
@@ -22,7 +22,7 @@ export async function DELETE(
     select: { id: true, createdById: true, projectId: true },
   })
 
-  if (!threatModel) {
+  if (!threatModel || !(await canAccessProject(authCtx, threatModel.projectId))) {
     return NextResponse.json({ error: "Threat model not found" }, { status: 404 })
   }
 
