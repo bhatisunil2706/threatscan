@@ -43,6 +43,7 @@ import {
   Clock,
   Plug,
   MessageSquare,
+  Network,
 } from "lucide-react"
 import {
   AreaChart,
@@ -75,6 +76,10 @@ type Threat = {
   assignee?: Assignee | null
   jiraIssueKey?: string | null
   jiraIssueUrl?: string | null
+  framework?: string
+  category?: string | null
+  cweIds?: string[]
+  capecIds?: string[]
 }
 
 type Integration = {
@@ -98,6 +103,9 @@ type ThreatModel = {
   deploymentModel: Record<string, string>
   aiProvider?: string
   strideAnalysis?: { summary: string }
+  riskScore?: number | null
+  dfdConfirmedAt?: string | null
+  engines?: string[]
   architectureDiagram?: string
   prdContent?: string
   prdFileName?: string
@@ -222,14 +230,44 @@ function ThreatRow({
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-1">
-            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${strideBadge[threat.strideCategory] || "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"}`}>
-              {threat.strideCategory.replace(/_/g, " ")}
-            </span>
+            {threat.framework && threat.framework !== "STRIDE" ? (
+              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300">
+                {threat.framework === "LINDDUN" ? "Privacy" : threat.framework === "AI" ? "AI" : threat.framework} · {threat.category}
+              </span>
+            ) : (
+              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${strideBadge[threat.strideCategory] || "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"}`}>
+                {threat.strideCategory.replace(/_/g, " ")}
+              </span>
+            )}
             <span className="text-xs text-[var(--text-muted)]">{threat.affectedComponent}</span>
             {threat.isManual && (
               <span className="rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 px-2 py-0.5 text-xs font-medium">Manual</span>
             )}
             <span className={`text-xs ${cvssColor(score)}`}>CVSS ~{score}</span>
+            {(threat.cweIds ?? []).slice(0, 3).map((cwe) => (
+              <a
+                key={cwe}
+                href={`https://cwe.mitre.org/data/definitions/${cwe.replace("CWE-", "")}.html`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="text-xs text-[var(--text-muted)] underline decoration-dotted hover:text-blue-600"
+              >
+                {cwe}
+              </a>
+            ))}
+            {(threat.capecIds ?? []).slice(0, 2).map((capec) => (
+              <a
+                key={capec}
+                href={`https://capec.mitre.org/data/definitions/${capec.replace("CAPEC-", "")}.html`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="text-xs text-[var(--text-muted)] underline decoration-dotted hover:text-blue-600"
+              >
+                {capec}
+              </a>
+            ))}
           </div>
           <p className="font-medium text-sm">{threat.title}</p>
           {threat.assignee && (
@@ -586,7 +624,8 @@ export default function ProjectDetailPage() {
   const [members, setMembers] = useState<Assignee[]>([])
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [exportingPdf, setExportingPdf] = useState(false)
-  const [selectedModelId, setSelectedModelId] = useState<string | null>(null)
+  // ?model=<id> opens a specific threat model (used when returning from the diagram editor)
+  const [selectedModelId, setSelectedModelId] = useState<string | null>(() => searchParams.get("model"))
   const [globalRole, setGlobalRole] = useState<string | null>(null)
   const [deletingTmId, setDeletingTmId] = useState<string | null>(null)
   const [editingOverview, setEditingOverview] = useState(false)
@@ -1020,6 +1059,12 @@ export default function ProjectDetailPage() {
             )}
             {selectedModelId && latestModel && (
               <>
+                <Link href={`/dashboard/projects/${project.id}/threat-models/${latestModel.id}/dfd`}>
+                  <Button variant="outline" size="sm">
+                    <Network className="mr-2 h-4 w-4" />
+                    {latestModel.dfdConfirmedAt ? "Data-flow diagram" : "Review data-flow diagram"}
+                  </Button>
+                </Link>
                 <Button variant="outline" size="sm" onClick={handleRerun} disabled={rerunning}>
                   {rerunning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                   {rerunning ? "Analysing…" : "Re-run Analysis"}
@@ -1210,6 +1255,20 @@ export default function ProjectDetailPage() {
                 <CardTitle className="text-base flex items-center gap-2">
                   <Shield className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                   Security Assessment
+                  {typeof latestModel.riskScore === "number" && (
+                    <span
+                      className={`ml-auto text-xs font-semibold rounded-full px-2 py-0.5 ${
+                        latestModel.riskScore >= 60
+                          ? "bg-red-100 text-red-700"
+                          : latestModel.riskScore >= 30
+                            ? "bg-orange-100 text-orange-700"
+                            : "bg-green-100 text-green-700"
+                      }`}
+                      title="Overall risk from open and in-progress threats (0–100)"
+                    >
+                      System risk {latestModel.riskScore}/100
+                    </span>
+                  )}
                 </CardTitle>
               </CardHeader>
               <CardContent>

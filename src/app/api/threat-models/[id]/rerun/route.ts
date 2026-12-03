@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server"
 import { getToken } from "next-auth/jwt"
 import { prisma } from "@/lib/prisma"
-import { runStrideAnalysis } from "@/lib/ai/stride"
-import { getAuthContext, isReadOnly } from "@/lib/auth/rbac"
+import { Prisma } from "@prisma/client"
+import { analyzeThreatModel } from "@/lib/analysis/run"
+import { getAuthContext, isReadOnly, canAccessProject, canRunAnalysis } from "@/lib/auth/rbac"
 import { rateLimit, getClientIp } from "@/lib/rate-limit"
 import type { NextRequest } from "next/server"
 
@@ -33,16 +34,21 @@ export async function POST(
   const { id } = await params
 
   // Load the existing threat model and verify ownership via project
-  const threatModel = await prisma.threatModel.findFirst({
-    where: {
-      id,
-      project: { creatorId: token.id as string },
-    },
-    include: { threats: true },
+  const threatModel = await prisma.threatModel.findUnique({
+    where: { id },
+    include: { project: { select: { creatorId: true } } },
   })
 
-  if (!threatModel) {
+  if (!threatModel || !(await canAccessProject(authCtx, threatModel.projectId))) {
     return NextResponse.json({ error: "Threat model not found" }, { status: 404 })
+  }
+  // Project creator, threat model author, or Security Champion and above
+  const isOwner = threatModel.project.creatorId === authCtx.id || threatModel.createdById === authCtx.id
+  if (!isOwner && !canRunAnalysis(authCtx.globalRole)) {
+    return NextResponse.json({ error: "Access denied: Security Champion role or above required" }, { status: 403 })
+  }
+  if (threatModel.analysisStatus === "ANALYZING") {
+    return NextResponse.json({ error: "Analysis is already running" }, { status: 409 })
   }
 
   // Parse optional field overrides from request body (for edit + re-run)
@@ -78,85 +84,15 @@ export async function POST(
     })
   }
 
-  // Merge overrides into the in-memory snapshot used for the analysis call
-  const analysisInput = {
-    systemDescription:   overrides.systemDescription   ?? threatModel.systemDescription,
-    techStack:           overrides.techStack           ?? (threatModel.techStack as string[]),
-    dataClassification:  overrides.dataClassification  ?? (threatModel.dataClassification as string[]),
-    userRoles:           overrides.userRoles           ?? (threatModel.userRoles as string[]),
-    externalDeps:        overrides.externalDeps        ?? (threatModel.externalDeps as string[]),
-    complianceReqs:      overrides.complianceReqs      ?? (threatModel.complianceReqs as string[]),
-    deploymentModel:     overrides.deploymentModel     ?? (threatModel.deploymentModel as Record<string, string>),
-    networkTopology:     overrides.networkTopology     ?? (threatModel.networkTopology as NetworkTopology | undefined) ?? undefined,
-    authMechanisms:      overrides.authMechanisms      ?? (threatModel.authMechanisms as string[] | undefined) ?? undefined,
+  // Form fields changed and the diagram was never confirmed: rebuild the draft
+  // diagram from the new fields. A confirmed diagram is kept as the source of truth.
+  if (Object.keys(overrides).length > 0 && !threatModel.dfdConfirmedAt) {
+    await prisma.threatModel.update({ where: { id }, data: { dfd: Prisma.DbNull } })
   }
 
-  // Snapshot existing mitigation statuses keyed by normalised title
-  // so we can re-apply them to matching threats after re-analysis.
-  const mitigationSnapshot = new Map<string, { status: string; notes: string | null; assigneeId: string | null }>(
-    threatModel.threats.map((t) => [
-      t.title.toLowerCase().trim(),
-      { status: t.mitigationStatus, notes: t.mitigationNotes, assigneeId: t.assigneeId ?? null },
-    ])
-  )
-
-  // Reset status to ANALYZING (keep old threats visible until new ones arrive)
-  await prisma.threatModel.update({
-    where: { id },
-    data: {
-      analysisStatus: "ANALYZING",
-      strideAnalysis: undefined,
-      trustBoundaries: undefined,
-      aiProvider: undefined,
-    },
-  })
-
   try {
-    const { result, provider } = await runStrideAnalysis({
-      ...analysisInput,
-      dataFlowDiagram: threatModel.dataFlowDiagram ?? undefined,
-      architectureDiagram: threatModel.architectureDiagram ?? undefined,
-      prdContent: threatModel.prdContent ?? undefined,
-    })
-
-    // Delete old AI-generated threats, preserve manually added ones
-    await prisma.threat.deleteMany({
-      where: { threatModelId: id, isManual: false },
-    })
-
-    await prisma.$transaction([
-      prisma.threatModel.update({
-        where: { id },
-        data: {
-          aiProvider: provider,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          strideAnalysis: result as any,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          trustBoundaries: result.trustBoundaries as any,
-          analysisStatus: "COMPLETED",
-        },
-      }),
-      ...result.threats.map((t) => {
-        // Restore mitigation progress if AI generated a threat with the same title
-        const existing = mitigationSnapshot.get(t.title.toLowerCase().trim())
-        return prisma.threat.create({
-          data: {
-            threatModelId: id,
-            title: t.title,
-            description: t.description,
-            strideCategory: t.strideCategory,
-            affectedComponent: t.affectedComponent,
-            riskLevel: t.riskLevel,
-            likelihood: t.likelihood,
-            impact: t.impact,
-            mitigation: t.mitigation,
-            mitigationStatus: (existing?.status ?? "OPEN") as "OPEN" | "IN_PROGRESS" | "RESOLVED" | "ACCEPTED",
-            mitigationNotes: existing?.notes ?? undefined,
-            assigneeId: existing?.assigneeId ?? undefined,
-          },
-        })
-      }),
-    ])
+    // Threats are matched by fingerprint so status, notes, assignee and Jira links survive
+    await analyzeThreatModel(id)
 
     const updated = await prisma.threatModel.findUnique({
       where: { id },

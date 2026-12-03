@@ -146,6 +146,13 @@ model ThreatModel {
   // Auth mechanisms (e.g. JWT RS256, OAuth 2.0 PKCE, mTLS)
   authMechanisms    Json?
 
+  // Editable data-flow diagram (see src/lib/analysis/dfd.ts). Confirmed by a
+  // person before analysis; analysis runs per element against the threat library.
+  dfd               Json?
+  dfdConfirmedAt    DateTime?
+  engines           String[] @default(["STRIDE"])
+  riskScore         Int?
+
   // AI Analysis results
   aiProvider        String?
   trustBoundaries   Json?
@@ -196,6 +203,18 @@ model Threat {
   likelihood        String
   impact            String
   
+  // Framework-neutral classification. strideCategory stays as the STRIDE lens
+  // for every threat (privacy and AI threats map to their nearest STRIDE class).
+  framework         String   @default("STRIDE")   // STRIDE | LINDDUN | AI
+  category          String?                        // e.g. "Spoofing", "Linking", "LLM01 Prompt Injection"
+  libraryId         String?                        // threat-library pattern id
+  elementId         String?                        // DFD element the threat applies to
+  fingerprint       String?                        // stable id across re-runs
+  cweIds            String[] @default([])
+  capecIds          String[] @default([])
+  references        Json?                          // other refs, e.g. OWASP, MITRE ATLAS
+  riskScore         Int?                           // likelihood x impact, 1-9
+
   mitigation        String
   mitigationStatus  MitigationStatus @default(OPEN)
   mitigationNotes   String?
@@ -215,7 +234,8 @@ model Threat {
   threatModelId     String
   
   threatModel       ThreatModel @relation(fields: [threatModelId], references: [id], onDelete: Cascade)
-  
+
+  @@index([threatModelId, fingerprint])
   @@map("threats")
 }
 
