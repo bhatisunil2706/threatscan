@@ -25,7 +25,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
     })
   } catch (err) {
     const msg = (err as Error).message ?? "Failed to list repositories"
-    const status = /not configured/.test(msg) ? 404 : /\b(401|403)\b/.test(msg) ? 401 : 502
-    return NextResponse.json({ error: msg.slice(0, 300) }, { status })
+    const label = { github: "GitHub", gitlab: "GitLab", bitbucket: "Bitbucket" }[provider as GitProviderKind]
+    if (/not configured/.test(msg)) return NextResponse.json({ error: msg.slice(0, 300) }, { status: 404 })
+    if (/\b(401|403)\b/.test(msg)) {
+      return NextResponse.json(
+        { error: `${label} rejected the token (${/\b403\b/.test(msg) ? "403" : "401"}). Update it in Integrations.` },
+        { status: 401 }
+      )
+    }
+    return NextResponse.json({ error: msg.slice(0, 300) }, { status: 502 })
   }
 }

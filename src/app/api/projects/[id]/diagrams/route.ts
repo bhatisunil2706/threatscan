@@ -4,7 +4,7 @@ import { getToken } from "next-auth/jwt"
 import { prisma } from "@/lib/prisma"
 import { getAuthContext, canRunAnalysis, canAccessProject } from "@/lib/auth/rbac"
 import { rateLimit, getClientIp } from "@/lib/rate-limit"
-import { getBitbucketSettings, scanRepository } from "@/lib/integrations/bitbucket"
+import { resolveProvider, scanForDiagram } from "@/lib/integrations/repo-scan"
 import { runDiagramGeneration } from "@/lib/ai/diagrams"
 import type { NextRequest } from "next/server"
 import type { DiagramType, NetworkTopology } from "@/lib/ai/diagrams"
@@ -38,12 +38,14 @@ export async function GET(
 }
 
 // ─── POST /api/projects/:id/diagrams ─────────────────────────────────────────
-// Reads the Bitbucket repo via Deep Scan, calls AI, saves and returns the diagram.
+// Reads the repository (GitHub, GitLab or Bitbucket) via Deep Scan, calls AI, saves and returns the diagram.
 
 const generateSchema = z.object({
   diagramType: z.enum(["HLD", "LLD", "SEQUENCE", "ER", "DFD"]),
   scope: z.string().min(1).max(200),    // "project" or a service name
-  repoSlug: z.string().min(1).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "Invalid repository slug"),
+  // Bitbucket slug, GitHub owner/repo or GitLab group/project; checked per provider
+  repoSlug: z.string().min(1).max(300),
+  provider: z.enum(["github", "gitlab", "bitbucket"]).optional(),
   branch: z.string().min(1).max(200).default("main"),
 })
 
@@ -82,6 +84,11 @@ export async function POST(
 
   const { diagramType, scope, repoSlug, branch } = parsed.data
 
+  const resolved = await resolveProvider(parsed.data.provider, repoSlug)
+  if (!resolved.ok) {
+    return NextResponse.json({ error: resolved.error, code: resolved.code }, { status: resolved.status })
+  }
+
   // Load project context from DB
   const project = await prisma.project.findUnique({
     where: { id: projectId },
@@ -104,36 +111,11 @@ export async function POST(
 
   if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 })
 
-  // Check Bitbucket is configured
-  const bbSettings = await getBitbucketSettings()
-  if (!bbSettings) {
-    return NextResponse.json(
-      {
-        error: "Bitbucket not configured.",
-        detail: "Go to Dashboard → Integrations and add your Bitbucket workspace, username, and App Password before generating diagrams.",
-        code: "BITBUCKET_NOT_CONFIGURED",
-      },
-      { status: 404 }
-    )
-  }
-
   // Deep scan the repository — this is the primary input for accurate diagrams
-  let codeContext = ""
-  let contextFilesRead: string[] = []
-  try {
-    const scanResult = await scanRepository(bbSettings, repoSlug, branch, true)
-    codeContext = scanResult.codeContext ?? ""
-    contextFilesRead = scanResult.contextFilesRead ?? []
-  } catch (err: unknown) {
-    const msg = (err as Error).message ?? "Scan failed"
-    if (msg.includes("403") || msg.includes("401")) {
-      return NextResponse.json(
-        { error: "Bitbucket authentication failed. Check your username and App Password in Integrations." },
-        { status: 401 }
-      )
-    }
-    return NextResponse.json({ error: `Repository scan failed: ${msg}` }, { status: 500 })
-  }
+  const scanned = await scanForDiagram(resolved.provider, repoSlug, branch)
+  if (!scanned.ok) return NextResponse.json({ error: scanned.error }, { status: scanned.status })
+  const codeContext = scanned.scan.codeContext ?? ""
+  const contextFilesRead = scanned.scan.contextFilesRead ?? []
 
   if (!codeContext) {
     return NextResponse.json(
