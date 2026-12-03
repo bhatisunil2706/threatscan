@@ -7,6 +7,10 @@ services:
       POSTGRES_USER: threatforge
       POSTGRES_PASSWORD: threatforge_password
       POSTGRES_DB: threatforge
+    ports:
+      # Published so `npm run dev` and Prisma on the host can reach it.
+      # Set POSTGRES_PORT (e.g. 5433) if a local Postgres already uses 5432.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
