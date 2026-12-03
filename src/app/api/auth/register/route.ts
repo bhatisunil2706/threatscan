@@ -39,25 +39,50 @@ export async function POST(request: Request) {
     }
 
     const { name, email, password } = parsed.data
+    const hashedPassword = await bcrypt.hash(password, 12)
+    const selfRegistrationOpen = process.env.ALLOW_SELF_REGISTRATION === "true"
 
-    const existingUser = await prisma.user.findUnique({ where: { email } })
+    // The first account becomes the Admin (bootstraps a fresh install). After that,
+    // sign-up is closed unless ALLOW_SELF_REGISTRATION=true; admins add users instead.
+    // Serializable so two concurrent first sign-ups can't both become Admin.
+    const result = await prisma.$transaction(
+      async (tx) => {
+        const adminCount = await tx.user.count({ where: { globalRole: "ADMIN" } })
+        const isBootstrap = adminCount === 0
+        if (!isBootstrap && !selfRegistrationOpen) return { closed: true as const }
 
-    if (existingUser) {
+        const existingUser = await tx.user.findUnique({ where: { email } })
+        if (existingUser) return { exists: true as const }
+
+        const user = await tx.user.create({
+          data: {
+            name,
+            email,
+            password: hashedPassword,
+            ...(isBootstrap ? { globalRole: "ADMIN" as const, scope: "ENTIRE_ORG" as const } : {}),
+          },
+          select: { id: true, name: true, email: true, globalRole: true, createdAt: true },
+        })
+        return { user }
+      },
+      { isolationLevel: "Serializable" }
+    )
+
+    if ("closed" in result) {
+      return NextResponse.json(
+        { error: "Registration is closed. Ask an administrator to create your account." },
+        { status: 403 }
+      )
+    }
+    if ("exists" in result) {
       return NextResponse.json(
         { error: "User with this email already exists" },
         { status: 400 }
       )
     }
 
-    const hashedPassword = await bcrypt.hash(password, 12)
-
-    const user = await prisma.user.create({
-      data: { name, email, password: hashedPassword },
-      select: { id: true, name: true, email: true, createdAt: true },
-    })
-
     return NextResponse.json(
-      { user, message: "User created successfully" },
+      { user: result.user, message: "User created successfully" },
       { status: 201 }
     )
   } catch (error) {

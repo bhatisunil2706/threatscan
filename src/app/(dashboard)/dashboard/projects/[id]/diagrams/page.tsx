@@ -74,8 +74,10 @@ function MermaidDiagram({ code, id }: { code: string; id: string }) {
         mermaid.initialize({
           startOnLoad: false,
           theme: "default",
-          securityLevel: "loose",
-          flowchart: { htmlLabels: true, curve: "basis" },
+          // "strict": Mermaid escapes HTML in labels and disables click/script hooks.
+          // Diagram code is AI output built from repo contents, so treat it as untrusted.
+          securityLevel: "strict",
+          flowchart: { htmlLabels: false, curve: "basis" },
           er: { diagramPadding: 20 },
         })
         const { svg } = await mermaid.render(`mermaid-${id}`, code)

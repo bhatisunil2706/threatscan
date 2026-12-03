@@ -5,7 +5,9 @@ const { Client } = require('pg')
 const bcrypt = require('bcryptjs')
 
 const client = new Client({
-  connectionString: 'postgresql://threatforge:threatforge_password@localhost:5432/threatforge'
+  connectionString:
+    process.env.DATABASE_URL ||
+    'postgresql://threatforge:threatforge_password@localhost:5432/threatforge'
 })
 
 const ADMIN_ID = 'cmolhawlf000001mlvfhl3e0j'
@@ -19,6 +21,10 @@ function cuid() {
 }
 
 async function run() {
+  // This script wipes existing data. Never let it run against production.
+  if (process.env.NODE_ENV === 'production' && process.env.SEED_FORCE !== 'true') {
+    throw new Error('Refusing to seed: NODE_ENV=production (set SEED_FORCE=true to override)')
+  }
   await client.connect()
   console.log('Connected to DB')
 

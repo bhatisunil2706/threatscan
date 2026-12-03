@@ -130,3 +130,28 @@ export function projectScopeFilter(userId: string, scope: string) {
   // Fallback — own projects only
   return { creatorId: userId }
 }
+
+// ─── Single-project access check ─────────────────────────────────────────────
+// Use in every route that takes a project id (directly or via a child record).
+// Admins can reach any existing project; everyone else is limited by scope.
+
+export async function canAccessProject(
+  ctx: AuthContext,
+  projectId: string | null | undefined
+): Promise<boolean> {
+  if (!projectId) return false
+  const where = isAdmin(ctx.globalRole)
+    ? { id: projectId }
+    : { id: projectId, ...projectScopeFilter(ctx.id, ctx.scope) }
+  const project = await prisma.project.findFirst({ where, select: { id: true } })
+  return project !== null
+}
+
+/** Project id for a threat model, or null if it doesn't exist. */
+export async function projectIdForThreatModel(threatModelId: string): Promise<string | null> {
+  const tm = await prisma.threatModel.findUnique({
+    where: { id: threatModelId },
+    select: { projectId: true },
+  })
+  return tm?.projectId ?? null
+}

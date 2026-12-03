@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
-import { getAuthContext } from "@/lib/auth/rbac"
+import { getAuthContext, isReadOnly } from "@/lib/auth/rbac"
 import { rateLimit, getClientIp } from "@/lib/rate-limit"
 import { getBitbucketSettings, scanRepository } from "@/lib/integrations/bitbucket"
 import type { NextRequest } from "next/server"
@@ -8,7 +8,7 @@ import type { NextRequest } from "next/server"
 export const dynamic = "force-dynamic"
 
 const scanSchema = z.object({
-  repoSlug: z.string().min(1).max(200),
+  repoSlug: z.string().min(1).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "Invalid repository slug"),
   branch: z.string().min(1).max(200).default("main"),
   deepScan: z.boolean().optional().default(false),
 })
@@ -24,6 +24,10 @@ export async function POST(req: NextRequest) {
 
   const authCtx = await getAuthContext(req)
   if (!authCtx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  // Uses the workspace-wide Bitbucket credentials, so read-only users are excluded
+  if (isReadOnly(authCtx.globalRole)) {
+    return NextResponse.json({ error: "Access denied: read-only users cannot access Bitbucket." }, { status: 403 })
+  }
 
   const settings = await getBitbucketSettings()
   if (!settings) {

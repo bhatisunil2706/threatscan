@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server"
-import { getAuthContext } from "@/lib/auth/rbac"
+import { getAuthContext, isReadOnly } from "@/lib/auth/rbac"
 import {
   getBitbucketSettings,
   listRepositories,
   listRepositoriesByProject,
+  isValidProjectKey,
 } from "@/lib/integrations/bitbucket"
 import type { NextRequest } from "next/server"
 
@@ -15,6 +16,10 @@ export const dynamic = "force-dynamic"
 export async function GET(req: NextRequest) {
   const authCtx = await getAuthContext(req)
   if (!authCtx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  // Uses the workspace-wide Bitbucket credentials, so read-only users are excluded
+  if (isReadOnly(authCtx.globalRole)) {
+    return NextResponse.json({ error: "Access denied: read-only users cannot access Bitbucket." }, { status: 403 })
+  }
 
   const settings = await getBitbucketSettings()
   if (!settings) {
@@ -25,6 +30,9 @@ export async function GET(req: NextRequest) {
   }
 
   const projectKey = req.nextUrl.searchParams.get("projectKey")?.trim() || null
+  if (projectKey && !isValidProjectKey(projectKey)) {
+    return NextResponse.json({ error: "Invalid project key" }, { status: 400 })
+  }
 
   try {
     const repos = projectKey

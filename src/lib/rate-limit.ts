@@ -54,9 +54,24 @@ export function rateLimit(
   }
 }
 
-/** Extract a best-effort client IP from a Next.js request */
+/**
+ * Extract a best-effort client IP from a Next.js request.
+ *
+ * The left-most X-Forwarded-For entry is whatever the client sent, so it can't be
+ * trusted for rate limiting. With TRUSTED_PROXY_HOPS=N (N reverse proxies in front
+ * of the app), the N-th entry from the right is the address our own proxy saw.
+ * With 0 (the default) forwarding headers are ignored.
+ */
 export function getClientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for")
-  if (forwarded) return forwarded.split(",")[0].trim()
-  return req.headers.get("x-real-ip") ?? "unknown"
+  const hops = Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "0", 10)
+  if (Number.isFinite(hops) && hops > 0) {
+    const chain = (req.headers.get("x-forwarded-for") ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (chain.length >= hops) return chain[chain.length - hops]
+    const realIp = req.headers.get("x-real-ip")
+    if (realIp) return realIp.trim()
+  }
+  return "unknown"
 }

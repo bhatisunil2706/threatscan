@@ -13,7 +13,7 @@ ThreatScan is a developer-friendly tool that automates security threat modeling 
 
 ## Tech Stack
 
-- **Frontend**: Next.js 14 with TypeScript, Tailwind CSS, shadcn/ui
+- **Frontend**: Next.js 16 (App Router) with TypeScript, Tailwind CSS, shadcn/ui
 - **Backend**: Next.js API Routes
 - **Database**: PostgreSQL with Prisma ORM
 - **Authentication**: NextAuth.js
@@ -34,7 +34,7 @@ ThreatScan is a developer-friendly tool that automates security threat modeling 
 
 ```bash
 git clone <your-repo-url>
-cd threatmodelling
+cd threatscan
 ```
 
 ### 2. Install Dependencies
@@ -55,7 +55,7 @@ Edit `.env` and add your configuration:
 
 ```env
 # Database
-DATABASE_URL="postgresql://threatscan:threatscan_password@localhost:5432/threatscan?schema=public"
+DATABASE_URL="postgresql://threatforge:threatforge_password@localhost:5432/threatforge?schema=public"
 
 # NextAuth
 NEXTAUTH_URL="http://localhost:3000"

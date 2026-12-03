@@ -11,11 +11,13 @@ declare module "next-auth" {
     id: string
     email: string
     name: string | null
+    mustChangePassword?: boolean
   }
 }
 
 declare module "next-auth/jwt" {
   interface JWT {
     id: string
+    mustChangePassword?: boolean
   }
 }

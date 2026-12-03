@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { getAuthContext, canRunAnalysis } from "@/lib/auth/rbac"
+import { z } from "zod"
+import { getAuthContext, canRunAnalysis, canAccessProject, projectIdForThreatModel } from "@/lib/auth/rbac"
 import type { NextRequest } from "next/server"
 
 export const dynamic = "force-dynamic"
@@ -25,9 +26,22 @@ export async function PATCH(
     return NextResponse.json({ error: "Access denied." }, { status: 403 })
   }
 
-  const body = await req.json()
   // threatModelId: string | null — null removes the tag
-  const threatModelId: string | null = body.threatModelId ?? null
+  const parsed = z
+    .object({ threatModelId: z.string().min(1).max(64).nullable().optional() })
+    .safeParse(await req.json().catch(() => ({})))
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid threatModelId" }, { status: 400 })
+  }
+  const threatModelId = parsed.data.threatModelId ?? null
+
+  // Only allow tagging to a threat model whose project the caller can access
+  if (threatModelId) {
+    const projectId = await projectIdForThreatModel(threatModelId)
+    if (!(await canAccessProject(authCtx, projectId))) {
+      return NextResponse.json({ error: "Threat model not found" }, { status: 404 })
+    }
+  }
 
   const updated = await prisma.diagram.update({
     where: { id },

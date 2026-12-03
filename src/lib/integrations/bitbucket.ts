@@ -88,6 +88,37 @@ function authHeader(settings: BitbucketSettings): string {
 
 const BB_API = "https://api.bitbucket.org/2.0"
 
+// ─── Input validation for values placed in Bitbucket API URLs ────────────────
+// Repo slugs, workspace ids and project keys are interpolated into URL paths and
+// BBQL queries, so they must never carry "/", "..", quotes or other syntax.
+
+const SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/
+const PROJECT_KEY_RE = /^[A-Za-z0-9_]{1,50}$/
+
+export function isValidRepoSlug(slug: string): boolean {
+  return SLUG_RE.test(slug) && !slug.includes("..")
+}
+
+export function isValidProjectKey(key: string): boolean {
+  return PROJECT_KEY_RE.test(key)
+}
+
+function slugSegment(value: string, what: string): string {
+  if (!isValidRepoSlug(value)) throw new Error(`Invalid Bitbucket ${what}`)
+  return value
+}
+
+/** Encode a repo file path one segment at a time; reject traversal. */
+function encodeRepoPath(path: string): string {
+  const parts = path.split("/").filter((p) => p.length > 0)
+  if (parts.some((p) => p === "." || p === "..")) throw new Error("Invalid repository path")
+  return parts.map(encodeURIComponent).join("/")
+}
+
+function repoBase(settings: BitbucketSettings, repoSlug: string): string {
+  return `${BB_API}/repositories/${slugSegment(settings.workspace, "workspace")}/${slugSegment(repoSlug, "repository slug")}`
+}
+
 async function bbFetch(url: string, settings: BitbucketSettings): Promise<Response> {
   return fetch(url, {
     headers: {
@@ -104,7 +135,7 @@ async function fetchFile(
   branch: string,
   path: string
 ): Promise<string | null> {
-  const url = `${BB_API}/repositories/${settings.workspace}/${repoSlug}/src/${encodeURIComponent(branch)}/${path}`
+  const url = `${repoBase(settings, repoSlug)}/src/${encodeURIComponent(branch)}/${encodeRepoPath(path)}`
   const res = await bbFetch(url, settings)
   if (!res.ok) return null
   return res.text()
@@ -117,7 +148,7 @@ async function listDir(
   branch: string,
   path = ""
 ): Promise<Array<{ path: string; type: "commit_file" | "commit_directory" }>> {
-  const url = `${BB_API}/repositories/${settings.workspace}/${repoSlug}/src/${encodeURIComponent(branch)}/${path}?pagelen=100`
+  const url = `${repoBase(settings, repoSlug)}/src/${encodeURIComponent(branch)}/${encodeRepoPath(path)}?pagelen=100`
   const res = await bbFetch(url, settings)
   if (!res.ok) return []
   const data = await res.json()
@@ -130,7 +161,7 @@ export async function listRepositories(settings: BitbucketSettings): Promise<Bit
   const allRepos: BitbucketRepo[] = []
   // Paginate through all pages — Bitbucket max pagelen is 100
   let nextUrl: string | null =
-    `${BB_API}/repositories/${settings.workspace}?pagelen=100&sort=-updated_on` +
+    `${BB_API}/repositories/${slugSegment(settings.workspace, "workspace")}?pagelen=100&sort=-updated_on` +
     `&fields=values.slug,values.full_name,values.description,values.mainbranch,values.is_private,values.updated_on,next`
 
   while (nextUrl) {
@@ -167,7 +198,7 @@ export async function listRepositories(settings: BitbucketSettings): Promise<Bit
 export async function listProjects(settings: BitbucketSettings): Promise<BitbucketProject[]> {
   const allProjects: BitbucketProject[] = []
   let nextUrl: string | null =
-    `${BB_API}/workspaces/${settings.workspace}/projects?pagelen=100` +
+    `${BB_API}/workspaces/${slugSegment(settings.workspace, "workspace")}/projects?pagelen=100` +
     `&fields=values.key,values.name,values.description,next`
 
   while (nextUrl) {
@@ -199,10 +230,11 @@ export async function listRepositoriesByProject(
   settings: BitbucketSettings,
   projectKey: string
 ): Promise<BitbucketRepo[]> {
+  if (!isValidProjectKey(projectKey)) throw new Error("Invalid Bitbucket project key")
   const allRepos: BitbucketRepo[] = []
   const q = encodeURIComponent(`project.key="${projectKey}"`)
   let nextUrl: string | null =
-    `${BB_API}/repositories/${settings.workspace}?pagelen=100&q=${q}&sort=-updated_on` +
+    `${BB_API}/repositories/${slugSegment(settings.workspace, "workspace")}?pagelen=100&q=${q}&sort=-updated_on` +
     `&fields=values.slug,values.full_name,values.description,values.mainbranch,values.is_private,values.updated_on,values.project,next`
 
   while (nextUrl) {

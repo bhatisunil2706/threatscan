@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { getToken } from "next-auth/jwt"
 import { prisma } from "@/lib/prisma"
-import { getAuthContext, canRunAnalysis } from "@/lib/auth/rbac"
+import { getAuthContext, canRunAnalysis, canAccessProject } from "@/lib/auth/rbac"
 import { rateLimit, getClientIp } from "@/lib/rate-limit"
 import { getBitbucketSettings, scanRepository } from "@/lib/integrations/bitbucket"
 import { runDiagramGeneration } from "@/lib/ai/diagrams"
@@ -22,6 +22,9 @@ export async function GET(
   if (!authCtx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   const { id } = await params
+  if (!(await canAccessProject(authCtx, id))) {
+    return NextResponse.json({ error: "Project not found" }, { status: 404 })
+  }
 
   const diagrams = await prisma.projectDiagram.findMany({
     where: { projectId: id },
@@ -40,7 +43,7 @@ export async function GET(
 const generateSchema = z.object({
   diagramType: z.enum(["HLD", "LLD", "SEQUENCE", "ER", "DFD"]),
   scope: z.string().min(1).max(200),    // "project" or a service name
-  repoSlug: z.string().min(1).max(200),
+  repoSlug: z.string().min(1).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "Invalid repository slug"),
   branch: z.string().min(1).max(200).default("main"),
 })
 
@@ -66,6 +69,9 @@ export async function POST(
   if (!token?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   const { id: projectId } = await params
+  if (!(await canAccessProject(authCtx, projectId))) {
+    return NextResponse.json({ error: "Project not found" }, { status: 404 })
+  }
 
   // Validate request body
   const body = await req.json().catch(() => ({}))
