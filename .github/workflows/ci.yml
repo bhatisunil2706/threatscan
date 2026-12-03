@@ -23,7 +23,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -56,7 +56,7 @@ jobs:
       DATABASE_URL: postgresql://threatscan:threatscan_password@localhost:5432/threatscan?schema=public
       PGPASSWORD: threatscan_password
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
