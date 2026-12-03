@@ -1,5 +1,6 @@
 "use client"
 
+import { SEVERITY_BADGE, SEVERITY_CHART, SEVERITY_EDGE, SEVERITY_TEXT, CATEGORY_BADGE, ENGINE_BADGE } from "@/lib/ui/palette"
 import { useEffect, useState, useRef, useCallback } from "react"
 import { useParams, useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
@@ -148,20 +149,16 @@ type Comment = {
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 // Uses CSS custom properties defined in globals.css (.risk-* utility classes)
-const riskColors: Record<string, string> = {
-  CRITICAL: "risk-critical border",
-  HIGH: "risk-high border",
-  MEDIUM: "risk-medium border",
-  LOW: "risk-low border",
-}
+const riskColors: Record<string, string> = SEVERITY_BADGE
 
+// STRIDE categories are labels, not alarms: one neutral style (severity owns the warm colours)
 const strideBadge: Record<string, string> = {
-  SPOOFING:               "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300",
-  TAMPERING:              "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
-  REPUDIATION:            "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300",
-  INFORMATION_DISCLOSURE: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300",
-  DENIAL_OF_SERVICE:      "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300",
-  ELEVATION_OF_PRIVILEGE: "bg-pink-100 text-pink-800 dark:bg-pink-900/40 dark:text-pink-300",
+  SPOOFING:               CATEGORY_BADGE,
+  TAMPERING:              CATEGORY_BADGE,
+  REPUDIATION:            CATEGORY_BADGE,
+  INFORMATION_DISCLOSURE: CATEGORY_BADGE,
+  DENIAL_OF_SERVICE:      CATEGORY_BADGE,
+  ELEVATION_OF_PRIVILEGE: CATEGORY_BADGE,
 }
 
 const mitigationStatusOptions = ["OPEN", "IN_PROGRESS", "RESOLVED", "ACCEPTED"] as const
@@ -190,10 +187,10 @@ function cvssScore(likelihood: string, impact: string, riskLevel: string): numbe
 }
 
 function cvssColor(score: number): string {
-  if (score >= 9) return "text-red-500 dark:text-red-400 font-bold"
-  if (score >= 7) return "text-orange-500 dark:text-orange-400 font-semibold"
-  if (score >= 4) return "text-yellow-600 dark:text-yellow-400"
-  return "text-green-600 dark:text-green-400"
+  if (score >= 9) return `${SEVERITY_TEXT.CRITICAL} font-bold`
+  if (score >= 7) return `${SEVERITY_TEXT.HIGH} font-semibold`
+  if (score >= 4) return SEVERITY_TEXT.MEDIUM
+  return SEVERITY_TEXT.LOW
 }
 
 // ─── Threat row ───────────────────────────────────────────────────────────────
@@ -229,12 +226,12 @@ function ThreatRow({
   }
 
   return (
-    <div className={`rounded-lg border p-4 space-y-2 ${riskColors[threat.riskLevel]}`}>
+    <div className={`rounded-lg border border-l-4 border-[var(--border)] bg-[var(--bg-surface)] p-4 space-y-2 ${SEVERITY_EDGE[threat.riskLevel] ?? ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-1">
             {threat.framework && threat.framework !== "STRIDE" ? (
-              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300">
+              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${ENGINE_BADGE[threat.framework] ?? CATEGORY_BADGE}`}>
                 {threat.framework === "LINDDUN" ? "Privacy" : threat.framework === "AI" ? "AI" : threat.framework} · {threat.category}
               </span>
             ) : (
@@ -1307,7 +1304,7 @@ export default function ProjectDetailPage() {
               {(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const).map((risk) => (
                 <Card key={risk} className={`cursor-pointer border-2 transition-colors ${filterRisk === risk ? "border-blue-500" : "border-transparent"}`} onClick={() => { setFilterRisk(filterRisk === risk ? "ALL" : risk); setActiveTab("threats") }}>
                   <CardContent className="pt-4">
-                    <div className={`text-2xl font-bold ${risk === "CRITICAL" ? "text-red-600" : risk === "HIGH" ? "text-orange-600" : risk === "MEDIUM" ? "text-yellow-600" : "text-green-600"}`}>{riskCounts[risk]}</div>
+                    <div className={`text-2xl font-bold ${SEVERITY_TEXT[risk]}`}>{riskCounts[risk]}</div>
                     <p className="text-sm text-slate-500">{risk}</p>
                   </CardContent>
                 </Card>
@@ -1324,12 +1321,12 @@ export default function ProjectDetailPage() {
                   Security Assessment
                   {typeof latestModel.riskScore === "number" && (
                     <span
-                      className={`ml-auto text-xs font-semibold rounded-full px-2 py-0.5 ${
+                      className={`ml-auto text-xs font-semibold rounded-full border px-2 py-0.5 ${
                         latestModel.riskScore >= 60
-                          ? "bg-red-100 text-red-700"
+                          ? SEVERITY_BADGE.CRITICAL
                           : latestModel.riskScore >= 30
-                            ? "bg-orange-100 text-orange-700"
-                            : "bg-green-100 text-green-700"
+                            ? SEVERITY_BADGE.MEDIUM
+                            : "status-success border"
                       }`}
                       title="Overall risk from open and in-progress threats (0–100)"
                     >
@@ -1740,10 +1737,10 @@ export default function ProjectDetailPage() {
                         <YAxis allowDecimals={false} />
                         <Tooltip />
                         <Legend />
-                        <Area type="monotone" dataKey="CRITICAL" stackId="1" stroke="#ef4444" fill="#ef4444" fillOpacity={0.7} />
-                        <Area type="monotone" dataKey="HIGH" stackId="1" stroke="#f97316" fill="#f97316" fillOpacity={0.7} />
-                        <Area type="monotone" dataKey="MEDIUM" stackId="1" stroke="#eab308" fill="#eab308" fillOpacity={0.7} />
-                        <Area type="monotone" dataKey="LOW" stackId="1" stroke="#22c55e" fill="#22c55e" fillOpacity={0.7} />
+                        <Area type="monotone" dataKey="CRITICAL" stackId="1" stroke={SEVERITY_CHART.CRITICAL} fill={SEVERITY_CHART.CRITICAL} fillOpacity={0.7} />
+                        <Area type="monotone" dataKey="HIGH" stackId="1" stroke={SEVERITY_CHART.HIGH} fill={SEVERITY_CHART.HIGH} fillOpacity={0.7} />
+                        <Area type="monotone" dataKey="MEDIUM" stackId="1" stroke={SEVERITY_CHART.MEDIUM} fill={SEVERITY_CHART.MEDIUM} fillOpacity={0.7} />
+                        <Area type="monotone" dataKey="LOW" stackId="1" stroke={SEVERITY_CHART.LOW} fill={SEVERITY_CHART.LOW} fillOpacity={0.7} />
                       </AreaChart>
                     </ResponsiveContainer>
                   )}

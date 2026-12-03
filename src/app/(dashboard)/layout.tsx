@@ -33,8 +33,8 @@ export default function DashboardLayout({
     const isActive = exact ? pathname === href : pathname.startsWith(href)
     return `flex items-center gap-3 rounded-lg px-3 py-2 transition-colors ${
       isActive
-        ? "bg-blue-600 text-white font-medium"
-        : "text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+        ? "bg-[var(--sidebar-active-bg)] text-[var(--sidebar-active-fg)] font-medium shadow-sm"
+        : "text-[var(--sidebar-text)] hover:bg-[var(--sidebar-hover)] hover:text-white"
     }`
   }
 
@@ -100,10 +100,10 @@ export default function DashboardLayout({
   return (
     <div className="flex min-h-screen bg-[var(--bg-base)]">
       {/* Sidebar */}
-      <aside className="w-64 border-r border-[var(--border)] bg-[var(--bg-surface)]">
-        <div className="flex h-16 items-center border-b border-[var(--border)] px-6">
+      <aside className="w-64 border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)]">
+        <div className="flex h-16 items-center border-b border-[var(--sidebar-border)] px-6 text-white">
           <Link href="/dashboard" className="flex items-center gap-2 font-bold text-xl">
-            <Shield className="h-6 w-6 text-blue-600" />
+            <Shield className="h-6 w-6 text-[#8da4ef]" />
             <span>ThreatScan</span>
           </Link>
         </div>
@@ -146,7 +146,7 @@ export default function DashboardLayout({
             <Settings className="h-5 w-5" />
             <span>Settings</span>
           </Link>
-          <Link href="/docs" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-lg px-3 py-2 text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors">
+          <Link href="/docs" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-lg px-3 py-2 text-[var(--sidebar-text)] hover:bg-[var(--sidebar-hover)] hover:text-white transition-colors">
             <BookOpen className="h-5 w-5" />
             <span>Docs</span>
           </Link>

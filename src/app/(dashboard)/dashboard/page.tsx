@@ -1,5 +1,6 @@
 "use client"
 
+import { SEVERITY_BADGE, SEVERITY_CHART, SEVERITY_TEXT, CATEGORY_CHART } from "@/lib/ui/palette"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -66,10 +67,10 @@ const STRIDE_LABELS: Record<string, string> = {
   ELEVATION_OF_PRIVILEGE: "Privilege Esc.",
 }
 
-const STRIDE_COLORS = ["#6366f1", "#8b5cf6", "#a78bfa", "#c4b5fd", "#7c3aed", "#5b21b6"]
+const STRIDE_COLORS = CATEGORY_CHART
 
 function Delta({ val }: { val: number }) {
-  if (val === 0) return <span className="flex items-center gap-0.5 text-slate-400 text-xs"><Minus className="h-3 w-3" />0</span>
+  if (val === 0) return <span className="flex items-center gap-0.5 text-[var(--text-muted)] text-xs"><Minus className="h-3 w-3" />0</span>
   if (val > 0) return <span className="flex items-center gap-0.5 text-red-500 text-xs"><TrendingUp className="h-3 w-3" />+{val}</span>
   return <span className="flex items-center gap-0.5 text-green-500 text-xs"><TrendingDown className="h-3 w-3" />{val}</span>
 }
@@ -93,7 +94,7 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-32">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-blue-600" />
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-[var(--border)] border-t-blue-600" />
       </div>
     )
   }
@@ -103,24 +104,24 @@ export default function DashboardPage() {
   // Build funnel bar data for recharts BarChart (horizontal custom shapes)
   const funnelSteps = s
     ? [
-        { label: "Total Threats", value: s.funnel.total, pct: "100%", color: "#b91c1c" },
+        { label: "Total Threats", value: s.funnel.total, pct: "100%", color: SEVERITY_CHART.CRITICAL },
         {
           label: "Open / Active",
           value: s.funnel.open,
           pct: s.funnel.total > 0 ? Math.round((s.funnel.open / s.funnel.total) * 100) + "%" : "0%",
-          color: "#dc2626",
+          color: SEVERITY_CHART.HIGH,
         },
         {
           label: "Critical + High",
           value: s.funnel.prioritized,
           pct: s.funnel.total > 0 ? Math.round((s.funnel.prioritized / s.funnel.total) * 100) + "%" : "0%",
-          color: "#ea580c",
+          color: SEVERITY_CHART.MEDIUM,
         },
         {
           label: "Overdue (>30d)",
           value: s.funnel.overdue,
           pct: s.funnel.total > 0 ? Math.round((s.funnel.overdue / s.funnel.total) * 100) + "%" : "0%",
-          color: "#f59e0b",
+          color: "#3e63dd",
         },
       ]
     : []
@@ -156,7 +157,7 @@ export default function DashboardPage() {
           <Link key={tile.label} href={tile.href}>
             <Card className="hover:shadow-md transition-shadow cursor-pointer">
               <CardContent className="pt-4 pb-4 text-center">
-                <div className="flex justify-center mb-1 text-slate-400">{tile.icon}</div>
+                <div className="flex justify-center mb-1 text-[var(--text-muted)]">{tile.icon}</div>
                 <div className="text-2xl font-bold">{fmt(tile.value)}</div>
                 <div className="text-xs text-[var(--text-secondary)] mt-0.5">{tile.label}</div>
               </CardContent>
@@ -175,21 +176,21 @@ export default function DashboardPage() {
             {/* Risk level cards */}
             <div className="grid grid-cols-2 gap-3 lg:w-56 shrink-0">
               {[
-                { label: "Critical", value: s.riskCounts.critical, delta: s.riskDeltas.critical, color: "text-red-600", bg: "border-red-200 bg-red-50", rl: "CRITICAL" },
-                { label: "High",     value: s.riskCounts.high,     delta: s.riskDeltas.high,     color: "text-orange-600", bg: "border-orange-200 bg-orange-50", rl: "HIGH" },
-                { label: "Medium",   value: s.riskCounts.medium,   delta: s.riskDeltas.medium,   color: "text-yellow-600", bg: "border-yellow-200 bg-yellow-50", rl: "MEDIUM" },
-                { label: "Low",      value: s.riskCounts.low,      delta: 0,                     color: "text-green-600",  bg: "border-green-200 bg-green-50", rl: "LOW" },
+                { label: "Critical", value: s.riskCounts.critical, delta: s.riskDeltas.critical, color: SEVERITY_TEXT.CRITICAL, bg: SEVERITY_BADGE.CRITICAL, rl: "CRITICAL" },
+                { label: "High",     value: s.riskCounts.high,     delta: s.riskDeltas.high,     color: SEVERITY_TEXT.HIGH, bg: SEVERITY_BADGE.HIGH, rl: "HIGH" },
+                { label: "Medium",   value: s.riskCounts.medium,   delta: s.riskDeltas.medium,   color: SEVERITY_TEXT.MEDIUM, bg: SEVERITY_BADGE.MEDIUM, rl: "MEDIUM" },
+                { label: "Low",      value: s.riskCounts.low,      delta: 0,                     color: SEVERITY_TEXT.LOW, bg: SEVERITY_BADGE.LOW, rl: "LOW" },
               ].map((card) => (
                 <Link key={card.label} href={`/dashboard/issues?riskLevel=${card.rl}`} className={`rounded-lg border p-3 ${card.bg} hover:ring-2 hover:ring-offset-1 hover:ring-blue-400 transition-all cursor-pointer block`}>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-medium text-slate-600">{card.label}</span>
+                    <span className="text-xs font-medium text-[var(--text-secondary)]">{card.label}</span>
                     <Delta val={card.delta} />
                   </div>
                   <div className={`text-2xl font-bold ${card.color}`}>{fmt(card.value)}</div>
                 </Link>
               ))}
-              <div className="col-span-2 text-xs text-slate-500 pt-1">
-                Total Open: <span className="font-semibold text-slate-700">{fmt(s.openThreatCount)}</span>
+              <div className="col-span-2 text-xs text-[var(--text-secondary)] pt-1">
+                Total Open: <span className="font-semibold text-[var(--text-primary)]">{fmt(s.openThreatCount)}</span>
               </div>
             </div>
 
@@ -199,9 +200,9 @@ export default function DashboardPage() {
               <div className="grid grid-cols-4 text-center mb-2">
                 {funnelSteps.map((step) => (
                   <div key={step.label}>
-                    <div className="text-xl font-bold text-slate-800">{fmt(step.value)}</div>
-                    <div className="text-xs text-slate-400">{step.label}</div>
-                    <div className="text-xs text-slate-500 font-medium">{step.pct}</div>
+                    <div className="text-xl font-bold text-[var(--text-primary)]">{fmt(step.value)}</div>
+                    <div className="text-xs text-[var(--text-muted)]">{step.label}</div>
+                    <div className="text-xs text-[var(--text-secondary)] font-medium">{step.pct}</div>
                   </div>
                 ))}
               </div>
@@ -240,7 +241,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             {s.trendData.every((d) => d.CRITICAL + d.HIGH + d.MEDIUM + d.LOW === 0) ? (
-              <div className="flex flex-col items-center justify-center h-52 text-slate-400">
+              <div className="flex flex-col items-center justify-center h-52 text-[var(--text-muted)]">
                 <AlertTriangle className="h-8 w-8 mb-2 opacity-40" />
                 <p className="text-sm">No threat data yet</p>
               </div>
@@ -249,20 +250,20 @@ export default function DashboardPage() {
                 <AreaChart data={s.trendData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="gCritical" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#7f1d1d" stopOpacity={0.9} />
-                      <stop offset="95%" stopColor="#7f1d1d" stopOpacity={0.5} />
+                      <stop offset="5%" stopColor={SEVERITY_CHART.CRITICAL} stopOpacity={0.9} />
+                      <stop offset="95%" stopColor={SEVERITY_CHART.CRITICAL} stopOpacity={0.5} />
                     </linearGradient>
                     <linearGradient id="gHigh" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#dc2626" stopOpacity={0.9} />
-                      <stop offset="95%" stopColor="#dc2626" stopOpacity={0.5} />
+                      <stop offset="5%" stopColor={SEVERITY_CHART.HIGH} stopOpacity={0.9} />
+                      <stop offset="95%" stopColor={SEVERITY_CHART.HIGH} stopOpacity={0.5} />
                     </linearGradient>
                     <linearGradient id="gMedium" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#d97706" stopOpacity={0.9} />
-                      <stop offset="95%" stopColor="#d97706" stopOpacity={0.5} />
+                      <stop offset="5%" stopColor={SEVERITY_CHART.MEDIUM} stopOpacity={0.9} />
+                      <stop offset="95%" stopColor={SEVERITY_CHART.MEDIUM} stopOpacity={0.5} />
                     </linearGradient>
                     <linearGradient id="gLow" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#65a30d" stopOpacity={0.6} />
-                      <stop offset="95%" stopColor="#65a30d" stopOpacity={0.3} />
+                      <stop offset="5%" stopColor={SEVERITY_CHART.LOW} stopOpacity={0.6} />
+                      <stop offset="95%" stopColor={SEVERITY_CHART.LOW} stopOpacity={0.3} />
                     </linearGradient>
                   </defs>
                   <XAxis dataKey="label" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
@@ -271,10 +272,10 @@ export default function DashboardPage() {
                     contentStyle={{ fontSize: 12, borderRadius: 8 }}
                     itemStyle={{ padding: "1px 0" }}
                   />
-                  <Area type="monotone" dataKey="LOW"      stackId="1" stroke="#65a30d" fill="url(#gLow)"      name="Low" />
-                  <Area type="monotone" dataKey="MEDIUM"   stackId="1" stroke="#d97706" fill="url(#gMedium)"   name="Medium" />
-                  <Area type="monotone" dataKey="HIGH"     stackId="1" stroke="#dc2626" fill="url(#gHigh)"     name="High" />
-                  <Area type="monotone" dataKey="CRITICAL" stackId="1" stroke="#7f1d1d" fill="url(#gCritical)" name="Critical" />
+                  <Area type="monotone" dataKey="LOW"      stackId="1" stroke={SEVERITY_CHART.LOW} fill="url(#gLow)"      name="Low" />
+                  <Area type="monotone" dataKey="MEDIUM"   stackId="1" stroke={SEVERITY_CHART.MEDIUM} fill="url(#gMedium)"   name="Medium" />
+                  <Area type="monotone" dataKey="HIGH"     stackId="1" stroke={SEVERITY_CHART.HIGH} fill="url(#gHigh)"     name="High" />
+                  <Area type="monotone" dataKey="CRITICAL" stackId="1" stroke={SEVERITY_CHART.CRITICAL} fill="url(#gCritical)" name="Critical" />
                 </AreaChart>
               </ResponsiveContainer>
             )}
@@ -289,7 +290,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             {s.strideBreakdown.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-52 text-slate-400">
+              <div className="flex flex-col items-center justify-center h-52 text-[var(--text-muted)]">
                 <Shield className="h-8 w-8 mb-2 opacity-40" />
                 <p className="text-sm">No data yet</p>
               </div>

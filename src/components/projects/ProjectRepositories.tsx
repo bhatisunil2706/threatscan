@@ -5,6 +5,7 @@
  * drift. Webhooks deliver events; "Check now" scans on demand.
  */
 
+import { VERDICT_BADGE } from "@/lib/ui/palette"
 import { useCallback, useEffect, useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -23,11 +24,7 @@ type Repo = {
   checks: Check[]
 }
 
-const VERDICT_STYLE: Record<string, string> = {
-  REQUIRED: "bg-red-100 text-red-700",
-  RECOMMENDED: "bg-orange-100 text-orange-700",
-  NOT_REQUIRED: "bg-green-100 text-green-700",
-}
+const VERDICT_STYLE: Record<string, string> = VERDICT_BADGE
 const PROVIDER_LABEL: Record<string, string> = { github: "GitHub", gitlab: "GitLab", bitbucket: "Bitbucket" }
 
 export function ProjectRepositories({ projectId, threatModels }: { projectId: string; threatModels: Array<{ id: string; name: string }> }) {
@@ -215,7 +212,7 @@ export function ProjectRepositories({ projectId, threatModels }: { projectId: st
               <ul className="space-y-1">
                 {r.checks.slice(0, 5).map((c) => (
                   <li key={c.id} className="flex items-center gap-2 text-xs">
-                    <span className={`rounded px-1.5 py-0.5 font-medium ${VERDICT_STYLE[c.verdict] ?? ""}`}>{c.verdict.replace("_", " ")}</span>
+                    <span className={`rounded border px-1.5 py-0.5 font-medium ${VERDICT_STYLE[c.verdict] ?? ""}`}>{c.verdict.replace("_", " ")}</span>
                     {c.url ? (
                       <a href={c.url} target="_blank" rel="noopener noreferrer" className="hover:underline truncate">#{c.prNumber} {c.title}</a>
                     ) : (
