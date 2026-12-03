@@ -218,10 +218,21 @@ export default function NewThreatModelPage() {
   const [bbContextFilesRead, setBbContextFilesRead] = useState<string[]>([])
   const [bbCodeContext, setBbCodeContext] = useState<string>("")
   const [bbConnected, setBbConnected] = useState<boolean | null>(null)
+  // Connected Git hosts (GitHub, GitLab, Bitbucket) and the one in use
+  const [gitProviders, setGitProviders] = useState<Array<{ id: string; label: string }>>([])
+  const [gitProvider, setGitProvider] = useState("")
 
   useEffect(() => {
     fetch("/api/ai-providers").then(r => r.json()).then(d => setActiveProvider(d.active)).catch(() => {})
-    fetch("/api/integrations/bitbucket/repos").then(r => setBbConnected(r.ok)).catch(() => setBbConnected(false))
+    fetch("/api/integrations/git")
+      .then(r => r.json())
+      .then((d: { providers?: Array<{ id: string; label: string }> }) => {
+        const list = d.providers ?? []
+        setGitProviders(list)
+        setGitProvider(list[0]?.id ?? "")
+        setBbConnected(list.length > 0)
+      })
+      .catch(() => setBbConnected(false))
   }, [])
 
   const [form, setForm] = useState<FormData>({
@@ -565,21 +576,36 @@ export default function NewThreatModelPage() {
   }
 
   // ── Bitbucket repo scan ──
+  const loadRepos = async (provider: string) => {
+    setBbReposLoading(true)
+    setBbReposError("")
+    setBbRepos([])
+    setBbSelectedRepo("")
+    try {
+      const res = await fetch(`/api/integrations/git/${provider}/repos`)
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Failed to load repos")
+      const repos = (data.legacy ?? []) as Array<{ slug: string; fullName: string; description: string; mainBranch: string }>
+      setBbRepos(repos)
+      if (repos.length > 0) {
+        setBbSelectedRepo(repos[0].slug)
+        setBbBranch(repos[0].mainBranch || "main")
+      }
+    } catch (err: unknown) {
+      setBbReposError((err as Error).message)
+    } finally {
+      setBbReposLoading(false)
+    }
+  }
+
   const openRepoModal = async () => {
     setShowRepoModal(true)
     setBbScanError("")
-    if (bbRepos.length > 0) return // already loaded
+    if (bbRepos.length > 0 || !gitProvider) return // already loaded
     setBbReposLoading(true)
     setBbReposError("")
     try {
-      const res = await fetch("/api/integrations/bitbucket/repos")
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || "Failed to load repos")
-      setBbRepos(data.repos ?? [])
-      if (data.repos?.length > 0) {
-        setBbSelectedRepo(data.repos[0].slug)
-        setBbBranch(data.repos[0].mainBranch || "main")
-      }
+      await loadRepos(gitProvider)
     } catch (err: unknown) {
       setBbReposError((err as Error).message)
     } finally {
@@ -592,10 +618,10 @@ export default function NewThreatModelPage() {
     setBbScanning(true)
     setBbScanError("")
     try {
-      const res = await fetch("/api/integrations/bitbucket/scan", {
+      const res = await fetch(`/api/integrations/git/${gitProvider}/scan`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ repoSlug: bbSelectedRepo, branch: bbBranch, deepScan: bbDeepScan }),
+        body: JSON.stringify({ repo: bbSelectedRepo, branch: bbBranch, deepScan: bbDeepScan }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "Scan failed")
@@ -820,7 +846,17 @@ export default function NewThreatModelPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <GitBranch className="h-5 w-5 text-teal-600" />
-                <h3 className="text-base font-semibold text-slate-900">Scan Bitbucket Repository</h3>
+                <h3 className="text-base font-semibold text-slate-900">Scan Repository</h3>
+                {gitProviders.length > 1 && (
+                  <select
+                    value={gitProvider}
+                    onChange={(e) => { setGitProvider(e.target.value); loadRepos(e.target.value) }}
+                    className="ml-2 rounded border border-slate-300 px-1.5 py-0.5 text-xs"
+                    aria-label="Git host"
+                  >
+                    {gitProviders.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                  </select>
+                )}
               </div>
               <button onClick={() => setShowRepoModal(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="h-4 w-4" />
@@ -1012,7 +1048,7 @@ export default function NewThreatModelPage() {
                       type="button" size="sm" variant="outline"
                       onClick={openRepoModal}
                       disabled={bbConnected === false}
-                      title={bbConnected === false ? "Bitbucket not connected — configure it in Integrations" : "Scan a Bitbucket repo"}
+                      title={bbConnected === false ? "No Git host connected — configure GitHub, GitLab or Bitbucket in Integrations" : "Scan a repository"}
                     >
                       <GitBranch className="h-4 w-4 mr-1" />
                       {bbConnected === false ? "Scan Repo (not connected)" : "Scan Repo"}

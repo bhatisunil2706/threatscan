@@ -155,6 +155,25 @@ async function listDir(
   return (data.values ?? []) as Array<{ path: string; type: "commit_file" | "commit_directory" }>
 }
 
+// ─── Provider-neutral reader ─────────────────────────────────────────────────
+
+export type RepoEntry = { path: string; type: "commit_file" | "commit_directory" }
+
+/** What the scanner needs from a Git host: read a file, list a directory. */
+export interface RepoReader {
+  readFile(path: string): Promise<string | null>
+  listDir(path: string): Promise<RepoEntry[]>
+  repoUrl: string
+}
+
+export function bitbucketReader(settings: BitbucketSettings, repoSlug: string, branch: string): RepoReader {
+  return {
+    readFile: (path) => fetchFile(settings, repoSlug, branch, path),
+    listDir: (path) => listDir(settings, repoSlug, branch, path),
+    repoUrl: `https://bitbucket.org/${slugSegment(settings.workspace, "workspace")}/${slugSegment(repoSlug, "repository slug")}`,
+  }
+}
+
 // ─── Repo listing ─────────────────────────────────────────────────────────────
 
 export async function listRepositories(settings: BitbucketSettings): Promise<BitbucketRepo[]> {
@@ -680,9 +699,7 @@ function parseGoMod(content: string): { techStack: string[] } {
  *   - deployment config context (CORS, TLS, feature flags)
  */
 async function deepScanRepository(
-  settings: BitbucketSettings,
-  repoSlug: string,
-  branch: string,
+  reader: RepoReader,
   rootEntries: Array<{ path: string; type: "commit_file" | "commit_directory" }>
 ): Promise<{ codeContext: string; contextFilesRead: string[] }> {
   const contextFilesRead: string[] = []
@@ -694,7 +711,7 @@ async function deepScanRepository(
   // ── README ──
   for (const name of ["README.md", "readme.md", "README.rst", "README.txt", "README"]) {
     if (rootFiles.includes(name)) {
-      const content = await fetchFile(settings, repoSlug, branch, name)
+      const content = await reader.readFile(name)
       if (content) {
         contextFilesRead.push(name)
         sections.push(`### README\n${content.slice(0, 3000)}`)
@@ -712,7 +729,7 @@ async function deepScanRepository(
     for (const prefix of ["", "src/", "app/", "backend/", "server/"]) {
       const dirPath = `${prefix}${dir}`
       if (rootDirs.includes(dir) || prefix) {
-        const entries = await listDir(settings, repoSlug, branch, dirPath)
+        const entries = await reader.listDir(dirPath)
         if (entries.length === 0) continue
         // Read up to 5 route files
         const routeFiles = entries
@@ -722,7 +739,7 @@ async function deepScanRepository(
           ))
           .slice(0, 5)
         for (const f of routeFiles) {
-          const content = await fetchFile(settings, repoSlug, branch, f.path)
+          const content = await reader.readFile(f.path)
           if (content) {
             contextFilesRead.push(f.path)
             // Extract just route/endpoint definitions — truncate to avoid overwhelming the prompt
@@ -742,7 +759,7 @@ async function deepScanRepository(
     .slice(0, 3)
   for (const f of rootRouterFiles) {
     if (contextFilesRead.includes(f.path)) continue
-    const content = await fetchFile(settings, repoSlug, branch, f.path)
+    const content = await reader.readFile(f.path)
     if (content) {
       contextFilesRead.push(f.path)
       sections.push(`### Router/entry: ${f.path}\n${content.slice(0, 2000)}`)
@@ -754,7 +771,7 @@ async function deepScanRepository(
   for (const dir of authDirCandidates) {
     for (const prefix of ["", "src/", "app/", "backend/"]) {
       const dirPath = `${prefix}${dir}`
-      const entries = await listDir(settings, repoSlug, branch, dirPath)
+      const entries = await reader.listDir(dirPath)
       if (entries.length === 0) continue
       const authFiles = entries
         .filter(e => e.type === "commit_file" && (
@@ -764,7 +781,7 @@ async function deepScanRepository(
         .slice(0, 3)
       for (const f of authFiles) {
         if (contextFilesRead.includes(f.path)) continue
-        const content = await fetchFile(settings, repoSlug, branch, f.path)
+        const content = await reader.readFile(f.path)
         if (content) {
           contextFilesRead.push(f.path)
           sections.push(`### Auth middleware: ${f.path}\n${content.slice(0, 2000)}`)
@@ -779,7 +796,7 @@ async function deepScanRepository(
   for (const dir of modelDirCandidates) {
     for (const prefix of ["", "src/", "app/", "backend/"]) {
       const dirPath = `${prefix}${dir}`
-      const entries = await listDir(settings, repoSlug, branch, dirPath)
+      const entries = await reader.listDir(dirPath)
       if (entries.length === 0) continue
       const modelFiles = entries
         .filter(e => e.type === "commit_file" && (
@@ -790,7 +807,7 @@ async function deepScanRepository(
         .slice(0, 4)
       for (const f of modelFiles) {
         if (contextFilesRead.includes(f.path)) continue
-        const content = await fetchFile(settings, repoSlug, branch, f.path)
+        const content = await reader.readFile(f.path)
         if (content) {
           contextFilesRead.push(f.path)
           sections.push(`### Data model: ${f.path}\n${content.slice(0, 2000)}`)
@@ -808,7 +825,7 @@ async function deepScanRepository(
   ]
   for (const cfgPath of configFiles) {
     if (contextFilesRead.includes(cfgPath)) continue
-    const content = await fetchFile(settings, repoSlug, branch, cfgPath)
+    const content = await reader.readFile(cfgPath)
     if (content) {
       contextFilesRead.push(cfgPath)
       sections.push(`### Config: ${cfgPath}\n${content.slice(0, 1500)}`)
@@ -829,6 +846,14 @@ export async function scanRepository(
   branch: string,
   deepScan = false
 ): Promise<ScanResult> {
+  return scanRepositoryWith(bitbucketReader(settings, repoSlug, branch), deepScan)
+}
+
+/**
+ * Provider-neutral repository scan. Bitbucket, GitHub and GitLab all supply a
+ * RepoReader; the parsing below doesn't know which one it is talking to.
+ */
+export async function scanRepositoryWith(reader: RepoReader, deepScan = false): Promise<ScanResult> {
   // Dynamically import js-yaml for YAML parsing
   let jsYaml: { load: (s: string) => unknown }
   try {
@@ -860,7 +885,7 @@ export async function scanRepository(
   }
 
   // ── 1. Root directory listing ──
-  const rootEntries = await listDir(settings, repoSlug, branch, "")
+  const rootEntries = await reader.listDir("")
   const rootFiles = rootEntries.filter(e => e.type === "commit_file").map(e => e.path.split("/").pop() ?? "")
   const rootDirs = rootEntries.filter(e => e.type === "commit_directory").map(e => e.path.split("/").pop() ?? "")
 
@@ -868,7 +893,7 @@ export async function scanRepository(
   const serviceSubdirs: string[] = []
   for (const dir of ["apps", "services", "packages", "microservices", "backend", "frontend", "api"]) {
     if (rootDirs.includes(dir)) {
-      const subEntries = await listDir(settings, repoSlug, branch, dir)
+      const subEntries = await reader.listDir(dir)
       for (const sub of subEntries.filter(e => e.type === "commit_directory")) {
         serviceSubdirs.push(sub.path) // e.g. "apps/api"
       }
@@ -882,7 +907,7 @@ export async function scanRepository(
     const prefix = basePath ? `${basePath}/` : ""
 
     // ── package.json ──
-    const pkgJson = await fetchFile(settings, repoSlug, branch, `${prefix}package.json`)
+    const pkgJson = await reader.readFile(`${prefix}package.json`)
     if (pkgJson) {
       filesScanned.push(`${prefix}package.json`)
       const r = parsePackageJson(pkgJson)
@@ -907,7 +932,7 @@ export async function scanRepository(
     }
 
     // ── requirements.txt ──
-    const reqs = await fetchFile(settings, repoSlug, branch, `${prefix}requirements.txt`)
+    const reqs = await reader.readFile(`${prefix}requirements.txt`)
     if (reqs) {
       filesScanned.push(`${prefix}requirements.txt`)
       const r = parseRequirementsTxt(reqs)
@@ -917,7 +942,7 @@ export async function scanRepository(
     }
 
     // ── pyproject.toml ──
-    const pyproject = await fetchFile(settings, repoSlug, branch, `${prefix}pyproject.toml`)
+    const pyproject = await reader.readFile(`${prefix}pyproject.toml`)
     if (pyproject) {
       filesScanned.push(`${prefix}pyproject.toml`)
       if (!allTechStack.includes("Python")) allTechStack.push("Python")
@@ -929,7 +954,7 @@ export async function scanRepository(
     }
 
     // ── go.mod ──
-    const goMod = await fetchFile(settings, repoSlug, branch, `${prefix}go.mod`)
+    const goMod = await reader.readFile(`${prefix}go.mod`)
     if (goMod) {
       filesScanned.push(`${prefix}go.mod`)
       const r = parseGoMod(goMod)
@@ -938,7 +963,7 @@ export async function scanRepository(
 
     // ── Dockerfile ──
     for (const dfName of ["Dockerfile", "dockerfile", `Dockerfile.${basePath.split("/").pop()}`]) {
-      const dockerfile = await fetchFile(settings, repoSlug, branch, `${prefix}${dfName}`)
+      const dockerfile = await reader.readFile(`${prefix}${dfName}`)
       if (dockerfile) {
         filesScanned.push(`${prefix}${dfName}`)
         const r = parseDockerfile(dockerfile)
@@ -953,7 +978,7 @@ export async function scanRepository(
 
     // ── docker-compose.yml ──
     for (const dcName of ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"]) {
-      const dc = await fetchFile(settings, repoSlug, branch, `${prefix}${dcName}`)
+      const dc = await reader.readFile(`${prefix}${dcName}`)
       if (dc) {
         filesScanned.push(`${prefix}${dcName}`)
         const r = parseDockerCompose(dc, jsYaml as { load: (s: string) => unknown })
@@ -966,7 +991,7 @@ export async function scanRepository(
 
     // ── .env.example ──
     for (const envName of [".env.example", ".env.sample", ".env.template", ".env.dist"]) {
-      const envEx = await fetchFile(settings, repoSlug, branch, `${prefix}${envName}`)
+      const envEx = await reader.readFile(`${prefix}${envName}`)
       if (envEx) {
         filesScanned.push(`${prefix}${envName}`)
         const r = parseDotEnvExample(envEx)
@@ -982,7 +1007,7 @@ export async function scanRepository(
   // ── Terraform files (root only — glob *.tf) ──
   const tfEntries = rootEntries.filter(e => e.type === "commit_file" && e.path.endsWith(".tf"))
   for (const tf of tfEntries.slice(0, 5)) {
-    const content = await fetchFile(settings, repoSlug, branch, tf.path)
+    const content = await reader.readFile(tf.path)
     if (content) {
       filesScanned.push(tf.path)
       const r = parseTerraform(content)
@@ -1013,7 +1038,7 @@ export async function scanRepository(
   let codeContext: string | undefined
   let contextFilesRead: string[] | undefined
   if (deepScan) {
-    const ds = await deepScanRepository(settings, repoSlug, branch, rootEntries)
+    const ds = await deepScanRepository(reader, rootEntries)
     codeContext = ds.codeContext || undefined
     contextFilesRead = ds.contextFilesRead.length > 0 ? ds.contextFilesRead : undefined
     // Extract README separately for auto-filling system description
@@ -1036,7 +1061,7 @@ export async function scanRepository(
       region: region,
     },
     filesScanned,
-    repoUrl: `https://bitbucket.org/${settings.workspace}/${repoSlug}`,
+    repoUrl: reader.repoUrl,
     readmeContent,
     codeContext,
     contextFilesRead,

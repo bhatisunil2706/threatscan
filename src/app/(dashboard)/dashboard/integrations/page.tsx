@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { GitHostCard } from "@/components/integrations/GitHostCard"
 import {
   Plug, MessageSquare, CheckCircle2, Loader2, Shield, ExternalLink,
   Brain, KeyRound, Lock, AlertTriangle, RefreshCw, X, ChevronDown, GitBranch,
@@ -13,7 +14,7 @@ import {
 
 type Integration = {
   id: string
-  type: "JIRA" | "SLACK" | "AI_PROVIDER" | "SSO" | "BITBUCKET"
+  type: "JIRA" | "SLACK" | "AI_PROVIDER" | "SSO" | "BITBUCKET" | "GITHUB" | "GITLAB"
   enabled: boolean
   settings: Record<string, string>
 }
@@ -620,6 +621,21 @@ export default function IntegrationsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* ── GitHub / GitLab ─────────────────────────────── */}
+      {(["GITHUB", "GITLAB"] as const).map((kind) => (
+        <GitHostCard
+          key={kind}
+          kind={kind}
+          integration={integrations.find((i) => i.type === kind)}
+          onSaved={(saved) =>
+            setIntegrations((prev) => {
+              const next = saved as Integration
+              return prev.some((i) => i.type === kind) ? prev.map((i) => (i.type === kind ? next : i)) : [...prev, next]
+            })
+          }
+        />
+      ))}
 
       {/* ── SSO ─────────────────────────────────────────── */}
       <Card>

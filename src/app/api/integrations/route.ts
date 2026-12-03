@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { getAuthContext, isAdmin } from "@/lib/auth/rbac"
 import { z } from "zod"
-import { validateJiraUrl, validateSlackWebhookUrl } from "@/lib/security/ssrf"
+import { validateJiraUrl, validateSafeUrl, validateSlackWebhookUrl } from "@/lib/security/ssrf"
 
 export const dynamic = "force-dynamic"
 
@@ -38,6 +38,31 @@ const bitbucketSettingsSchema = z.object({
   appPassword: z.string().min(1).max(500),
 })
 
+const githubSettingsSchema = z.object({
+  token:         z.string().min(1).max(500),
+  apiBase:       z.string().url().max(300).optional().or(z.literal("")),   // GitHub Enterprise Server: https://host/api/v3
+  org:           z.string().max(100).regex(/^[A-Za-z0-9-]*$/).optional(),
+  webhookSecret: z.string().max(200).optional(),
+})
+
+const gitlabSettingsSchema = z.object({
+  token:         z.string().min(1).max(500),
+  baseUrl:       z.string().url().max(300).optional().or(z.literal("")),   // self-managed: https://gitlab.example.com
+  group:         z.string().max(200).regex(/^[A-Za-z0-9_./-]*$/).optional(),
+  webhookSecret: z.string().max(200).optional(),
+})
+
+/** Fields that hold secrets, per integration type. GET masks them; POST keeps the stored value when it receives the mask. */
+const SECRET_FIELDS: Record<string, string[]> = {
+  JIRA: ["apiToken"],
+  AI_PROVIDER: ["apiKey"],
+  SSO: ["clientSecret"],
+  BITBUCKET: ["appPassword"],
+  GITHUB: ["token", "webhookSecret"],
+  GITLAB: ["token", "webhookSecret"],
+}
+const MASK = "••••••••"
+
 function validateSettings(type: string, settings: unknown) {
   if (type === "JIRA") {
     const parsed = jiraSettingsSchema.safeParse(settings)
@@ -68,11 +93,26 @@ function validateSettings(type: string, settings: unknown) {
     if (!parsed.success) return { ok: false as const, error: parsed.error.issues[0].message }
     return { ok: true as const, data: parsed.data }
   }
+  if (type === "GITHUB" || type === "GITLAB") {
+    const parsed = (type === "GITHUB" ? githubSettingsSchema : gitlabSettingsSchema).safeParse(settings)
+    if (!parsed.success) return { ok: false as const, error: parsed.error.issues[0].message }
+    const url = "apiBase" in parsed.data ? parsed.data.apiBase : "baseUrl" in parsed.data ? parsed.data.baseUrl : ""
+    if (url) {
+      const ssrf = validateSafeUrl(url, { requireHttps: true })
+      if (!ssrf.ok) return { ok: false as const, error: `Invalid URL: ${ssrf.reason}` }
+    }
+    return { ok: true as const, data: parsed.data }
+  }
   return { ok: false as const, error: "Unsupported integration type" }
 }
 
 /** Mask sensitive credential fields in GET responses */
 function maskSettings(type: string, settings: Record<string, string>): Record<string, string> {
+  if (type === "GITHUB" || type === "GITLAB") {
+    const out = { ...settings }
+    for (const f of SECRET_FIELDS[type]) if (out[f]) out[f] = MASK
+    return out
+  }
   if (type === "JIRA") {
     return { ...settings, apiToken: settings.apiToken ? "••••••••" : "" }
   }
@@ -116,10 +156,17 @@ export async function POST(req: NextRequest) {
   const { type, enabled = true, settings = {} } = body
   if (!type) return NextResponse.json({ error: "type is required" }, { status: 400 })
 
-  const validation = validateSettings(type, settings)
-  if (!validation.ok) return NextResponse.json({ error: validation.error }, { status: 400 })
-
   const existing = await prisma.integration.findFirst({ where: { projectId: null, type } })
+
+  // A masked secret sent back unchanged means "keep the stored one"
+  const incoming = { ...(settings as Record<string, unknown>) }
+  const stored = (existing?.settings ?? {}) as Record<string, unknown>
+  for (const f of SECRET_FIELDS[type] ?? []) {
+    if (incoming[f] === MASK) incoming[f] = stored[f]
+  }
+
+  const validation = validateSettings(type, incoming)
+  if (!validation.ok) return NextResponse.json({ error: validation.error }, { status: 400 })
 
   let integration
   if (existing) {

@@ -260,6 +260,8 @@ enum IntegrationType {
   AI_PROVIDER
   SSO
   BITBUCKET
+  GITHUB
+  GITLAB
 }
 
 enum StrideCategory {
