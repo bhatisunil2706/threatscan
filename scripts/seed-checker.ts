@@ -52,8 +52,10 @@ const samples = [
 ]
 
 async function main() {
-  const user = await prisma.user.findFirst({ where: { email: "sunil.bhati@jungleegames.com" } })
-  if (!user) throw new Error("Admin user not found")
+  const user = process.env.SEED_ADMIN_EMAIL
+    ? await prisma.user.findUnique({ where: { email: process.env.SEED_ADMIN_EMAIL } })
+    : await prisma.user.findFirst({ where: { globalRole: "ADMIN" }, orderBy: { createdAt: "asc" } })
+  if (!user) throw new Error("No Admin account found. Register first, or set SEED_ADMIN_EMAIL.")
 
   const paymentProject = await prisma.project.findFirst({ where: { name: { contains: "Payment" } } })
 

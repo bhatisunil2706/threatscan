@@ -1,14 +1,12 @@
-import { PageHeader, DocSection, DocSubSection, Steps, Step, Note, Warning, DocTable, OnThisPage, P, Code } from "@/components/docs/DocComponents"
+import { PageHeader, DocSection, Steps, Step, Note, Tip, DocTable, OnThisPage, P, Code } from "@/components/docs/DocComponents"
 
 const TOC = [
-  { id: "overview",    label: "Overview" },
-  { id: "connect",     label: "Connecting a provider" },
-  { id: "providers",   label: "Supported providers" },
-  { id: "openai",      label: "OpenAI",          sub: true },
-  { id: "anthropic",   label: "Anthropic",        sub: true },
-  { id: "copilot",     label: "GitHub Copilot",   sub: true },
-  { id: "disconnect",  label: "Disconnecting" },
-  { id: "check",       label: "Checking status" },
+  { id: "overview",   label: "Overview" },
+  { id: "connect",    label: "Connecting a provider" },
+  { id: "providers",  label: "Supported providers" },
+  { id: "privacy",    label: "What is sent to the model" },
+  { id: "library",    label: "Library mode (no AI)" },
+  { id: "disconnect", label: "Disconnecting" },
 ]
 
 export default function AiConfigurationPage() {
@@ -17,139 +15,72 @@ export default function AiConfigurationPage() {
       <div className="flex-1 min-w-0">
         <PageHeader
           title="AI Configuration"
-          description="ThreatScan uses AI to perform STRIDE analysis and run TM Checker verdicts. AI providers are configured entirely through the UI — no environment variables or server restarts required."
+          description="Choose the model that reviews threats, judges pull requests and generates diagrams: a hosted API, Amazon Bedrock, or a model you run yourself."
         />
 
         <DocSection id="overview" title="Overview">
           <P>
-            ThreatScan supports three AI providers: <strong>OpenAI</strong>,{" "}
-            <strong>Anthropic</strong>, and <strong>GitHub Copilot</strong>. An administrator
-            connects a provider once via <strong>Dashboard → Integrations → AI Provider</strong>.
-            The API key is stored securely in the database and takes effect immediately — no
-            deployment or server restart needed.
+            One AI provider serves the whole installation. It is used to review threat-library candidates
+            and write system-specific threats, for the TM Checker and pull-request checks, for topology
+            suggestions in the wizard, and for repository diagrams. Admins configure it; credentials are stored
+            in the database and are never returned to the browser.
           </P>
-          <Warning>
-            Only one provider can be active at a time. Connecting a new provider replaces the
-            previous one.
-          </Warning>
+          <Note>There is no fallback to environment-variable API keys: configure the provider in Integrations.</Note>
         </DocSection>
 
         <DocSection id="connect" title="Connecting a provider">
           <Steps>
-            <Step number={1} title="Open Integrations">
-              In the dashboard sidebar, click <strong>Integrations</strong>. This page is visible
-              to Admins only.
-            </Step>
-            <Step number={2} title="Choose your provider">
-              In the <strong>AI Provider</strong> card, select one of the three provider tiles:
-              OpenAI, Anthropic, or GitHub Copilot.
-            </Step>
-            <Step number={3} title="Enter your API key">
-              Paste your API key into the <strong>API Key</strong> field. Optionally override the
-              default model in the <strong>Model override</strong> field.
-            </Step>
-            <Step number={4} title="Click Connect">
-              Click the <strong>Connect</strong> button. The card immediately updates to show the
-              connected provider. All users can now run threat analysis and TM Checker.
-            </Step>
+            <Step number={1} title="Open Integrations">Go to <strong>Dashboard → Integrations → AI Provider</strong> (Admins only).</Step>
+            <Step number={2} title="Choose a provider">Pick one of the providers below.</Step>
+            <Step number={3} title="Fill in its fields">API key, endpoint, region or model, depending on the provider.</Step>
+            <Step number={4} title="Connect">New analyses use the provider immediately.</Step>
           </Steps>
-          <Note>
-            The API key is stored encrypted in the database and is never exposed in the UI after
-            saving. To rotate the key, use <strong>Update credentials</strong> in the connected
-            state.
-          </Note>
         </DocSection>
 
         <DocSection id="providers" title="Supported providers">
-
-          <DocSubSection id="openai" title="OpenAI (recommended)">
-            <P>
-              Uses <strong>GPT-4o</strong> for both STRIDE analysis and TM Checker. GPT-4o supports
-              vision — architecture diagrams are visually analysed.
-            </P>
-            <DocTable
-              headers={["Item", "Detail"]}
-              rows={[
-                ["API key format",   "Must start with sk-"],
-                ["Default model",    "gpt-4o"],
-                ["Vision support",   "Yes — architecture diagrams analysed visually"],
-                ["JSON mode",        "Yes"],
-              ]}
-            />
-          </DocSubSection>
-
-          <DocSubSection id="anthropic" title="Anthropic">
-            <P>
-              Uses <strong>Claude Opus</strong> for STRIDE analysis and TM Checker. Supports vision
-              for architecture diagrams.
-            </P>
-            <DocTable
-              headers={["Item", "Detail"]}
-              rows={[
-                ["API key format",   "Must start with sk-ant-"],
-                ["Default model",    "claude-opus-4-5"],
-                ["Vision support",   "Yes"],
-                ["Max output tokens","8,000"],
-              ]}
-            />
-          </DocSubSection>
-
-          <DocSubSection id="copilot" title="GitHub Copilot">
-            <P>
-              Uses <strong>GPT-4o</strong> via the GitHub Copilot API. Suitable for organisations
-              with a GitHub Copilot Enterprise licence.
-            </P>
-            <DocTable
-              headers={["Item", "Detail"]}
-              rows={[
-                ["Token format",     "GitHub personal access token with copilot scope"],
-                ["Default model",    "gpt-4o (via GitHub Copilot endpoint)"],
-                ["Vision support",   "Limited — depends on Copilot endpoint capabilities"],
-                ["JSON mode",        "Not supported on the TM Checker path"],
-              ]}
-            />
-            <Note>
-              Generate a token at{" "}
-              <strong>github.com → Settings → Developer settings → Personal access tokens</strong>{" "}
-              with the <Code>copilot</Code> scope.
-            </Note>
-          </DocSubSection>
+          <DocTable
+            headers={["Provider", "Needs", "Notes"]}
+            rows={[
+              ["OpenAI", "API key; model optional", "Structured output with JSON schema"],
+              ["Anthropic", "API key; model optional", "Structured output with forced tool use"],
+              ["GitHub Copilot", "Copilot token", "JSON mode"],
+              ["Ollama (local)", "Endpoint (e.g. http://ollama:11434) and model", "Keeps data on your infrastructure"],
+              ["OpenAI-compatible", "Endpoint (…/v1), model, key if required", "vLLM, LM Studio, LiteLLM and other gateways"],
+              ["Amazon Bedrock", "AWS region and model id", "Credentials from the server's AWS chain; needs bedrock:InvokeModel"],
+            ]}
+          />
+          <Tip>
+            Default model names can be set with <Code>DEFAULT_ANTHROPIC_MODEL</Code>, <Code>DEFAULT_OPENAI_MODEL</Code> and
+            <Code> DEFAULT_OLLAMA_MODEL</Code>. Larger models give better threat reviews; local models work but
+            may reject fewer irrelevant candidates.
+          </Tip>
         </DocSection>
 
-        <DocSection id="disconnect" title="Disconnecting a provider">
-          <Steps>
-            <Step number={1} title="Open Integrations">
-              Navigate to <strong>Dashboard → Integrations</strong>.
-            </Step>
-            <Step number={2} title="Click Disconnect">
-              In the <strong>AI Provider</strong> card, click the red <strong>Disconnect</strong>{" "}
-              button. The provider is removed immediately. Threat analysis and TM Checker will fail
-              until a new provider is connected.
-            </Step>
-          </Steps>
+        <DocSection id="privacy" title="What is sent to the model">
+          <DocTable
+            headers={["Feature", "Sent"]}
+            rows={[
+              ["Threat analysis", "System description, tech stack, data classes, roles, compliance, deployment, the confirmed diagram, an excerpt of the requirements document, and threat candidates"],
+              ["PR checks", "PR title, changed file paths and the detected signals (not the full diff)"],
+              ["Wizard suggestions", "System description, tech stack and roles"],
+              ["Repository diagrams", "Content of selected repository files read during the scan"],
+            ]}
+          />
+          <P>Text from your inputs is marked as data in every prompt so instructions inside it are not followed. Check your provider&apos;s data-retention terms, or use Ollama, a self-hosted server or Bedrock if data must stay in your environment.</P>
         </DocSection>
 
-        <DocSection id="check" title="Checking the active provider">
+        <DocSection id="library" title="Library mode (no AI)">
           <P>
-            Any user can see the current AI provider status in two places:
+            Without a provider, the threat library still produces grounded candidates with CWE/CAPEC and
+            compliance tags; they just aren&apos;t reviewed or reworded for your system. The demo seed and the
+            evaluation script (<Code>npm run eval</Code>) use this mode.
           </P>
-          <ul className="list-disc list-inside text-sm text-slate-600 dark:text-slate-400 space-y-1 ml-1">
-            <li>
-              <strong>Settings page</strong> — the <em>AI Configuration</em> card shows the active
-              provider (violet badge) or a warning if none is connected.
-            </li>
-            <li>
-              <strong>Integrations page</strong> (Admins only) — the summary row and AI Provider
-              card show the live connected state.
-            </li>
-          </ul>
-          <Note>
-            If no provider is connected, analysis will fail when you attempt to create or re-run a
-            threat model. An Admin must connect a provider via Dashboard → Integrations.
-          </Note>
+        </DocSection>
+
+        <DocSection id="disconnect" title="Disconnecting">
+          <P>Use <strong>Disconnect</strong> in the AI Provider card. Analysis that needs a model will then fail with a message pointing to Integrations.</P>
         </DocSection>
       </div>
-
       <OnThisPage links={TOC} />
     </div>
   )

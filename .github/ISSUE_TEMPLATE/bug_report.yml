@@ -1,0 +1,42 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Security vulnerabilities: please report privately (see SECURITY.md), not here."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open a threat model\n2. Click …\n3. See error"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      placeholder: e.g. main @ d801d24
+  - type: dropdown
+    id: deploy
+    attributes:
+      label: How are you running ThreatScan?
+      options: [npm run dev, Docker Compose, Other]
+  - type: input
+    id: provider
+    attributes:
+      label: AI provider (if relevant)
+      placeholder: e.g. Anthropic, OpenAI, Ollama, library mode
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Remove any secrets or personal data first.
+      render: shell

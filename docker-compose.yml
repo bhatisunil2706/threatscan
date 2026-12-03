@@ -4,9 +4,9 @@ services:
     container_name: threatscan-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: threatforge
-      POSTGRES_PASSWORD: threatforge_password
-      POSTGRES_DB: threatforge
+      POSTGRES_USER: threatscan
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-threatscan_password}
+      POSTGRES_DB: threatscan
     ports:
       # Published so `npm run dev` and Prisma on the host can reach it.
       # Set POSTGRES_PORT (e.g. 5433) if a local Postgres already uses 5432.
@@ -14,7 +14,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U threatforge"]
+      test: ["CMD-SHELL", "pg_isready -U threatscan"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -28,7 +28,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - DATABASE_URL=postgresql://threatforge:threatforge_password@postgres:5432/threatforge?schema=public
+      - DATABASE_URL=postgresql://threatscan:${POSTGRES_PASSWORD:-threatscan_password}@postgres:5432/threatscan?schema=public
       - NEXTAUTH_URL=http://localhost:3000
       - NODE_ENV=production
     depends_on:

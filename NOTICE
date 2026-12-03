@@ -1,0 +1,11 @@
+ThreatScan
+Copyright 2026 Sunil Bhati and ThreatScan contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The threat library references public taxonomies maintained by others:
+CWE and CAPEC (The MITRE Corporation), MITRE ATLAS (The MITRE Corporation),
+OWASP Top 10, OWASP API Security Top 10 and OWASP Top 10 for LLM Applications
+(OWASP Foundation), and LINDDUN (KU Leuven). Identifiers and category names
+are used for reference only; ThreatScan is not affiliated with or endorsed by
+these organisations.

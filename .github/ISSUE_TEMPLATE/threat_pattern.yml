@@ -1,0 +1,27 @@
+name: Threat library suggestion
+description: A missing threat, a wrong reference, or a better mitigation
+labels: [threat-library]
+body:
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Engine
+      options: [STRIDE (application security), LINDDUN (privacy), AI security]
+    validations:
+      required: true
+  - type: textarea
+    id: threat
+    attributes:
+      label: Threat and where it applies
+      description: Which elements (process, data store, flow, external entity; tags like llm or pii) should it fire on?
+    validations:
+      required: true
+  - type: textarea
+    id: refs
+    attributes:
+      label: References
+      description: CWE / CAPEC / OWASP / MITRE ATLAS ids with links.
+  - type: textarea
+    id: mitigation
+    attributes:
+      label: Suggested mitigation
