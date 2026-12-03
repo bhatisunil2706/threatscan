@@ -8,6 +8,7 @@ export type SlackEvent =
   | "analysis_complete"
   | "critical_threat"
   | "mitigation_change"
+  | "architecture_drift"
 
 interface SlackNotifyOptions {
   webhookUrl: string
@@ -24,6 +25,9 @@ interface SlackNotifyOptions {
   threatComponent?: string
   /** For mitigation_change */
   newStatus?: string
+  /** For architecture_drift: one line per change */
+  driftLines?: string[]
+  repo?: string
 }
 
 export async function notifySlack(opts: SlackNotifyOptions): Promise<void> {
@@ -48,6 +52,11 @@ export async function notifySlack(opts: SlackNotifyOptions): Promise<void> {
     text = `*Mitigation status updated* in *${projectName}*\n` +
       `Threat: *${opts.threatTitle}* → ${opts.newStatus}\n` +
       `<${projectUrl}|View project>`
+  } else if (event === "architecture_drift") {
+    color = "#FF8800"
+    text = `:construction: *Architecture changed* in *${opts.repo}* (project *${projectName}*)\n` +
+      (opts.driftLines ?? []).slice(0, 8).map((l) => `• ${l}`).join("\n") +
+      `\nThe threat model may be out of date. <${projectUrl}|Review the data-flow diagram>`
   }
 
   const payload = {

@@ -1,0 +1,43 @@
+{
+  "name": "Customer support assistant (LLM agent with RAG and CRM tools)",
+  "context": {
+    "systemDescription": "A chat assistant answers customer questions using Claude via the Anthropic API, retrieves help-centre articles from a Qdrant vector index, and can look up and update tickets in the CRM through tool calling.",
+    "techStack": ["Python", "FastAPI", "Anthropic", "Qdrant", "PostgreSQL"],
+    "dataClassification": ["PII"],
+    "userRoles": ["Customer"],
+    "complianceReqs": ["GDPR"],
+    "deploymentModel": { "hosting": "GCP" }
+  },
+  "input": {
+    "techStack": ["Python", "FastAPI", "Anthropic", "Qdrant", "PostgreSQL"],
+    "dataClassification": ["PII"],
+    "userRoles": ["Customer"],
+    "externalDeps": [],
+    "networkTopology": {
+      "services": [
+        { "name": "Support Assistant", "type": "REST API", "internetFacing": true, "auth": "OIDC", "description": "LLM agent using Claude with tool calling to read and update CRM tickets" },
+        { "name": "Help Index", "type": "Database", "internetFacing": false, "auth": "API Key", "description": "Qdrant vector store of help-centre article embeddings" },
+        { "name": "CRM DB", "type": "Database", "internetFacing": false, "auth": "Password", "description": "Customer records and tickets" },
+        { "name": "Anthropic API", "type": "External API", "internetFacing": false, "auth": "API Key", "description": "Claude LLM" }
+      ],
+      "connections": [
+        { "from": "Help Index", "to": "Support Assistant", "protocol": "gRPC", "dataTransferred": "retrieved chunks", "encrypted": true },
+        { "from": "Support Assistant", "to": "CRM DB", "protocol": "SQL", "dataTransferred": "PII tickets", "encrypted": true },
+        { "from": "Support Assistant", "to": "Anthropic API", "protocol": "HTTPS", "dataTransferred": "PII prompts", "encrypted": true }
+      ]
+    }
+  },
+  "expected": [
+    { "pattern": "ai.llm01.direct-injection", "element": "Support Assistant" },
+    { "pattern": "ai.llm01.indirect-injection", "element": "Support Assistant" },
+    { "pattern": "ai.llm06.excessive-agency", "element": "Support Assistant" },
+    { "pattern": "ai.llm08.vector-store", "element": "Help Index" },
+    { "pattern": "ai.llm10.unbounded-consumption", "element": "Support Assistant" },
+    { "pattern": "linddun.dd.third-party-sharing", "element": "Anthropic API" },
+    { "pattern": "linddun.nc.retention", "element": "CRM DB" },
+    { "pattern": "stride.e.process-authz", "element": "Support Assistant" }
+  ],
+  "mustNot": [
+    { "pattern": "ai.llm04.poisoning", "element": "CRM DB" }
+  ]
+}

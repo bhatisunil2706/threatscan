@@ -4,12 +4,17 @@ ThreatScan is a developer-friendly tool that automates security threat modeling 
 
 ## Features
 
-- **AI-Powered Analysis**: Uses OpenAI (GPT-4) and Anthropic (Claude) for intelligent threat identification
-- **STRIDE Framework**: Industry-standard threat modeling methodology
-- **Team Collaboration**: Multi-user support with role-based access control
-- **Comprehensive Reports**: Detailed dashboards with PDF and CSV export capabilities
-- **Structured Input**: Standardized PRD templates for consistent threat analysis
-- **Design Phase Focus**: Shift-left security approach for early risk identification
+- **Diagram-first threat modeling**: a data-flow diagram (zones, processes, data stores, external entities, flows) is drafted from your inputs, reviewed and confirmed in an editor, and analysed element by element
+- **Three analysis engines**: application security (STRIDE-per-element), privacy (LINDDUN) and AI security (OWASP Top 10 for LLM Applications 2025, MITRE ATLAS)
+- **Grounded findings**: a curated threat library supplies candidates with CWE, CAPEC and OWASP references; the AI confirms, rejects or sharpens them through structured output. A library-only mode needs no AI at all
+- **Stable re-runs**: threats keep their status, notes, assignee and Jira link across re-analysis
+- **Inputs**: questionnaire, PRD, architecture image, repository scan (GitHub, GitLab, Bitbucket), Terraform, Kubernetes manifests and OpenAPI specs
+- **Pull-request checks and drift alerts**: webhooks comment on PRs that need a threat model review, and flag a threat model when the architecture on the default branch changes
+- **Coding-agent guidance**: export open mitigations as AGENTS.md, CLAUDE.md, Cursor rules or Copilot instructions
+- **Compliance mapping**: filter threats by PCI DSS, GDPR, ISO 27001, NIST CSF and SOC 2 controls
+- **AI providers**: OpenAI, Anthropic, GitHub Copilot, Amazon Bedrock, Ollama and any OpenAI-compatible server
+- **Reports**: system risk score, PDF (detailed, executive, trends), CSV and JSON
+- **Access control**: five roles with organisation, own-projects or custom project scope
 
 ## Tech Stack
 
@@ -200,41 +205,34 @@ npm run build
 npm start
 ```
 
-## Roadmap
+## Testing
 
-### Phase 1 ✅ (Completed)
-- [x] Project setup
-- [x] Authentication
-- [x] Database schema
-- [x] Basic dashboard
+```bash
+npm test          # unit tests (engine, library, importers, git providers, PR checks)
+npm run eval      # golden threat models, library only
+EVAL_PROVIDER=anthropic EVAL_API_KEY=... npm run eval -- --ai   # with AI review
+```
 
-### Phase 2 (In Progress)
-- [ ] Project CRUD operations
-- [ ] Structured input wizard
-- [ ] Diagram support (Mermaid)
-- [ ] Input templates
+Golden models live in `scripts/eval/*.json`: each lists threats a reviewer expects and ones that must not appear.
 
-### Phase 3 (Planned)
-- [ ] AI provider abstraction
-- [ ] STRIDE analysis prompts
-- [ ] Threat parsing & risk scoring
-- [ ] AI analysis engine
+## Pull-request checks and drift alerts
 
-### Phase 4 (Planned)
-- [ ] Threat table & risk matrix
-- [ ] Dashboard charts
-- [ ] Report view
+1. Connect GitHub, GitLab or Bitbucket in **Integrations** and set a webhook secret.
+2. In the Git host, add a webhook to `https://<your-host>/api/webhooks/git/<github|gitlab|bitbucket>` with that secret, for pull/merge request and push events.
+3. On a project's page, link the repository under **Repositories** and choose which threat model to flag when the architecture drifts. Without webhooks, use **Check now**.
 
-### Phase 5 (Planned)
-- [ ] PDF export
-- [ ] CSV export
-- [ ] JSON export
+## Analysis engine at a glance
 
-### Phase 6 (Planned)
-- [ ] Team workspaces
-- [ ] Role-based access control
-- [ ] Review workflow
-- [ ] Comments & collaboration
+| Piece | Where |
+|---|---|
+| Data-flow diagram model, draft builder, merge | `src/lib/analysis/dfd.ts` |
+| Threat library (STRIDE, LINDDUN, AI) | `src/lib/analysis/library/` |
+| Candidate enumeration and scoring | `src/lib/analysis/candidates.ts` |
+| AI review, structured output | `src/lib/analysis/engine.ts`, `src/lib/analysis/llm.ts` |
+| Saving results across re-runs | `src/lib/analysis/persist.ts` |
+| Compliance mapping | `src/lib/analysis/compliance.ts` |
+| Terraform / Kubernetes / OpenAPI import | `src/lib/inputs/` |
+| PR checks, webhooks, drift | `src/lib/prcheck/` |
 
 ## Contributing
 

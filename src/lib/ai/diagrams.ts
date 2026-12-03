@@ -11,6 +11,10 @@
 import OpenAI from "openai"
 import Anthropic from "@anthropic-ai/sdk"
 import { resolveAIProvider } from "@/lib/ai/resolve-provider"
+import { generateJson } from "@/lib/analysis/llm"
+
+const DIAGRAM_SYSTEM =
+  "You are a senior software architect generating precise Mermaid architecture diagrams from real repository code. Return valid JSON only — no markdown, no commentary."
 import type { DiagramType } from "@/lib/ai/diagram-types"
 
 export type { DiagramType } from "@/lib/ai/diagram-types"
@@ -1117,7 +1121,8 @@ export async function runProjectDiagramSet(
       result = await runWithCopilot(prompt, apiKey, model)
       result.provider = "github-copilot"
     } else {
-      throw new Error("Unsupported AI provider: " + provider)
+      result = (await generateJson({ system: DIAGRAM_SYSTEM, prompt, maxTokens: 4096 })) as DiagramResult
+      result.provider = provider
     }
     result.mermaidCode = sanitizeMermaid(stripFences(result.mermaidCode))
     return result
@@ -1158,7 +1163,8 @@ export async function runDiagramGeneration(input: DiagramInput): Promise<Diagram
     result = await runWithCopilot(prompt, apiKey, model)
     result.provider = "github-copilot"
   } else {
-    throw new Error("Unsupported AI provider: " + provider)
+    result = (await generateJson({ system: DIAGRAM_SYSTEM, prompt, maxTokens: 4096 })) as DiagramResult
+    result.provider = provider
   }
 
   result.mermaidCode = sanitizeMermaid(stripFences(result.mermaidCode))

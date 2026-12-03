@@ -1,0 +1,45 @@
+{
+  "name": "Payments service (internet-facing API, PII, card processor)",
+  "context": {
+    "systemDescription": "Customer web app calls a payments API that stores transactions in PostgreSQL, keeps sessions in Redis and charges cards via Stripe.",
+    "techStack": ["Node.js", "PostgreSQL", "Redis", "Stripe"],
+    "dataClassification": ["PII", "Financial"],
+    "userRoles": ["Customer", "Admin"],
+    "complianceReqs": ["PCI-DSS", "GDPR"],
+    "deploymentModel": { "hosting": "AWS" }
+  },
+  "input": {
+    "techStack": ["Node.js", "PostgreSQL", "Redis", "Stripe"],
+    "dataClassification": ["PII", "Financial"],
+    "userRoles": ["Customer", "Admin"],
+    "externalDeps": ["Stripe"],
+    "networkTopology": {
+      "services": [
+        { "name": "Web App", "type": "Frontend", "internetFacing": true, "auth": "JWT", "description": "Customer web UI" },
+        { "name": "Payments API", "type": "REST API", "internetFacing": true, "auth": "JWT", "description": "Handles card payments and refunds" },
+        { "name": "Payments DB", "type": "Database", "internetFacing": false, "auth": "Password", "description": "Transactions and customer records" },
+        { "name": "Session Cache", "type": "Cache", "internetFacing": false, "auth": "None", "description": "Session state" },
+        { "name": "Stripe", "type": "External API", "internetFacing": false, "auth": "API Key", "description": "Card processor" }
+      ],
+      "connections": [
+        { "from": "Web App", "to": "Payments API", "protocol": "HTTPS", "dataTransferred": "PII, Financial", "encrypted": true },
+        { "from": "Payments API", "to": "Payments DB", "protocol": "SQL", "dataTransferred": "Financial", "encrypted": false },
+        { "from": "Payments API", "to": "Session Cache", "protocol": "Redis", "dataTransferred": "session tokens", "encrypted": false },
+        { "from": "Payments API", "to": "Stripe", "protocol": "HTTPS", "dataTransferred": "card tokens", "encrypted": true }
+      ]
+    }
+  },
+  "expected": [
+    { "pattern": "stride.e.process-authz", "element": "Payments API" },
+    { "pattern": "stride.t.process-injection", "element": "Payments API" },
+    { "pattern": "stride.d.process-exhaustion", "element": "Payments API" },
+    { "pattern": "stride.i.datastore-exposure", "element": "Payments DB" },
+    { "pattern": "stride.i.flow-eavesdropping", "element": "Payments API → Payments DB" },
+    { "pattern": "stride.t.third-party-response", "element": "Stripe" },
+    { "pattern": "stride.i.secrets-handling", "element": "Payments API" },
+    { "pattern": "stride.r.process-audit", "element": "Payments API" }
+  ],
+  "mustNot": [
+    { "pattern": "stride.t.process-injection", "element": "Stripe" }
+  ]
+}

@@ -3,6 +3,7 @@ import OpenAI from "openai"
 import Anthropic from "@anthropic-ai/sdk"
 import { getAuthContext } from "@/lib/auth/rbac"
 import { resolveAIProvider } from "@/lib/ai/resolve-provider"
+import { generateJson } from "@/lib/analysis/llm"
 import { rateLimit, getClientIp } from "@/lib/rate-limit"
 import type { NextRequest } from "next/server"
 
@@ -140,7 +141,14 @@ export async function POST(req: NextRequest) {
       .replace(/```\s*$/, "")
       .trim()
   } else {
-    return NextResponse.json({ error: "Unsupported AI provider" }, { status: 500 })
+    // Ollama, OpenAI-compatible servers, Bedrock
+    raw = JSON.stringify(
+      await generateJson({
+        system: "You are a principal application security architect. Return valid JSON only — no markdown, no commentary.",
+        prompt,
+        maxTokens: 4000,
+      })
+    )
   }
 
   const suggestion = JSON.parse(raw) as SuggestTopologyResponse

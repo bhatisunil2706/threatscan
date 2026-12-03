@@ -1,0 +1,36 @@
+{
+  "name": "Internal nightly batch job (no internet exposure)",
+  "context": {
+    "systemDescription": "A nightly job inside the private network reads orders from the warehouse database and writes a CSV report to an internal file store.",
+    "techStack": ["Python", "PostgreSQL"],
+    "dataClassification": ["Internal"],
+    "userRoles": ["Operator"],
+    "complianceReqs": [],
+    "deploymentModel": { "hosting": "On-premises" }
+  },
+  "input": {
+    "techStack": ["Python", "PostgreSQL"],
+    "dataClassification": ["Internal"],
+    "userRoles": [],
+    "externalDeps": [],
+    "networkTopology": {
+      "services": [
+        { "name": "Report Job", "type": "Background Worker", "internetFacing": false, "auth": "Service account", "description": "Builds nightly reports" },
+        { "name": "Warehouse DB", "type": "Database", "internetFacing": false, "auth": "Password", "description": "Order history" },
+        { "name": "Report Store", "type": "File Storage", "internetFacing": false, "auth": "Service account", "description": "CSV reports" }
+      ],
+      "connections": [
+        { "from": "Warehouse DB", "to": "Report Job", "protocol": "SQL", "dataTransferred": "orders", "encrypted": true },
+        { "from": "Report Job", "to": "Report Store", "protocol": "SMB", "dataTransferred": "reports", "encrypted": true }
+      ]
+    }
+  },
+  "expected": [
+    { "pattern": "stride.i.datastore-exposure", "element": "Warehouse DB" },
+    { "pattern": "stride.t.datastore-modification", "element": "Report Store" }
+  ],
+  "mustNot": [
+    { "pattern": "stride.s.process-missing-auth", "element": "Report Job" },
+    { "pattern": "stride.e.process-ssrf", "element": "Report Job" }
+  ]
+}

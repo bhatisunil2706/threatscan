@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { GitHostCard } from "@/components/integrations/GitHostCard"
 import {
   Plug, MessageSquare, CheckCircle2, Loader2, Shield, ExternalLink,
   Brain, KeyRound, Lock, AlertTriangle, RefreshCw, X, ChevronDown, GitBranch,
@@ -13,7 +14,7 @@ import {
 
 type Integration = {
   id: string
-  type: "JIRA" | "SLACK" | "AI_PROVIDER" | "SSO" | "BITBUCKET"
+  type: "JIRA" | "SLACK" | "AI_PROVIDER" | "SSO" | "BITBUCKET" | "GITHUB" | "GITLAB"
   enabled: boolean
   settings: Record<string, string>
 }
@@ -24,9 +25,12 @@ type LiveAiProvider = {
 }
 
 const AI_PROVIDERS = [
-  { value: "openai",         label: "OpenAI",         hint: "sk-..." },
-  { value: "anthropic",      label: "Anthropic",      hint: "sk-ant-..." },
-  { value: "github-copilot", label: "GitHub Copilot", hint: "ghu_..." },
+  { value: "openai",            label: "OpenAI",            hint: "sk-...",       keyless: false, needsBase: false, needsRegion: false, basePlaceholder: "" },
+  { value: "anthropic",         label: "Anthropic",         hint: "sk-ant-...",   keyless: false, needsBase: false, needsRegion: false, basePlaceholder: "" },
+  { value: "github-copilot",    label: "GitHub Copilot",    hint: "ghu_...",      keyless: false, needsBase: false, needsRegion: false, basePlaceholder: "" },
+  { value: "ollama",            label: "Ollama (local)",    hint: "not needed",   keyless: true,  needsBase: true,  needsRegion: false, basePlaceholder: "http://ollama:11434" },
+  { value: "openai-compatible", label: "OpenAI-compatible", hint: "if required",  keyless: true,  needsBase: true,  needsRegion: false, basePlaceholder: "https://llm.internal.example/v1" },
+  { value: "bedrock",           label: "Amazon Bedrock",    hint: "not needed",   keyless: true,  needsBase: false, needsRegion: true,  basePlaceholder: "" },
 ] as const
 
 const SSO_PROVIDERS = [
@@ -38,6 +42,7 @@ const SSO_PROVIDERS = [
 
 type SsoProvider = typeof SSO_PROVIDERS[number]["value"]
 type AiProvider  = typeof AI_PROVIDERS[number]["value"]
+type AiForm = { provider: AiProvider; apiKey: string; model: string; baseURL: string; region: string }
 
 function StatusBadge({ integration }: { integration?: Integration }) {
   if (!integration) return <Badge variant="secondary">Not configured</Badge>
@@ -59,8 +64,8 @@ export default function IntegrationsPage() {
   // --- form state ---
   const [jiraForm,  setJiraForm]  = useState({ jiraUrl: "", projectKey: "", email: "", apiToken: "" })
   const [slackForm, setSlackForm] = useState({ webhookUrl: "" })
-  const [aiForm,    setAiForm]    = useState<{ provider: AiProvider; apiKey: string; model: string }>({
-    provider: "openai", apiKey: "", model: "",
+  const [aiForm,    setAiForm]    = useState<AiForm>({
+    provider: "openai", apiKey: "", model: "", baseURL: "", region: "",
   })
   const [ssoForm, setSsoForm] = useState<{
     provider: SsoProvider; clientId: string; clientSecret: string; issuerUrl: string; tenantId: string
@@ -104,6 +109,8 @@ export default function IntegrationsPage() {
             provider: (ai.settings.provider as AiProvider) || "openai",
             apiKey:   ai.settings.apiKey || "",
             model:    ai.settings.model || "",
+            baseURL:  ai.settings.baseURL || "",
+            region:   ai.settings.region || "",
           })
         }
         if (sso?.settings) setSsoForm({
@@ -173,7 +180,7 @@ export default function IntegrationsPage() {
       const res = await fetch("/api/ai-providers", { method: "DELETE" })
       if (res.ok) {
         setIntegrations((prev) => prev.filter((i) => i.type !== "AI_PROVIDER"))
-        setAiForm({ provider: "openai", apiKey: "", model: "" })
+        setAiForm({ provider: "openai", apiKey: "", model: "", baseURL: "", region: "" })
         const fresh = await fetch("/api/ai-providers").then((r) => r.json())
         setLiveAi(fresh)
       }
@@ -535,7 +542,7 @@ export default function IntegrationsPage() {
 
               <Button
                 onClick={() => saveIntegration("AI_PROVIDER")}
-                disabled={saving === "AI_PROVIDER" || !aiForm.apiKey}
+                disabled={saving === "AI_PROVIDER" || (!aiForm.apiKey && !AI_PROVIDERS.find((p) => p.value === aiForm.provider)?.keyless)}
                 className="bg-violet-600 hover:bg-violet-700 text-white w-full"
                 size="sm"
               >
@@ -620,6 +627,21 @@ export default function IntegrationsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* ── GitHub / GitLab ─────────────────────────────── */}
+      {(["GITHUB", "GITLAB"] as const).map((kind) => (
+        <GitHostCard
+          key={kind}
+          kind={kind}
+          integration={integrations.find((i) => i.type === kind)}
+          onSaved={(saved) =>
+            setIntegrations((prev) => {
+              const next = saved as Integration
+              return prev.some((i) => i.type === kind) ? prev.map((i) => (i.type === kind ? next : i)) : [...prev, next]
+            })
+          }
+        />
+      ))}
 
       {/* ── SSO ─────────────────────────────────────────── */}
       <Card>
@@ -712,7 +734,7 @@ export default function IntegrationsPage() {
 // ── AI Provider helper renderers ─────────────────────────
 
 function providerPicker(
-  form: { provider: AiProvider; apiKey: string; model: string },
+  form: AiForm,
   onChange: (v: AiProvider) => void
 ): React.ReactNode {
   return (
@@ -737,14 +759,39 @@ function providerPicker(
 }
 
 function keyAndModelFields(
-  form: { provider: AiProvider; apiKey: string; model: string },
-  setForm: React.Dispatch<React.SetStateAction<{ provider: AiProvider; apiKey: string; model: string }>>
+  form: AiForm,
+  setForm: React.Dispatch<React.SetStateAction<AiForm>>
 ): React.ReactNode {
-  const hint = AI_PROVIDERS.find((p) => p.value === form.provider)?.hint ?? "API key"
+  const meta = AI_PROVIDERS.find((p) => p.value === form.provider)
+  const hint = meta?.hint ?? "API key"
   return (
     <div className="space-y-3">
+      {meta?.needsBase && (
+        <div className="space-y-1">
+          <Label className="text-xs font-medium text-slate-600">Endpoint URL</Label>
+          <Input
+            value={form.baseURL}
+            onChange={(e) => setForm((f) => ({ ...f, baseURL: e.target.value }))}
+            placeholder={meta.basePlaceholder}
+            className="text-sm h-8 font-mono"
+          />
+        </div>
+      )}
+      {meta?.needsRegion && (
+        <div className="space-y-1">
+          <Label className="text-xs font-medium text-slate-600">AWS region</Label>
+          <Input
+            value={form.region}
+            onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))}
+            placeholder="us-east-1"
+            className="text-sm h-8 font-mono"
+          />
+          <p className="text-xs text-slate-400">Uses the server&apos;s AWS credentials (environment, profile or IAM role) with bedrock:InvokeModel.</p>
+        </div>
+      )}
+      {form.provider !== "bedrock" && (
       <div className="space-y-1">
-        <Label className="text-xs font-medium text-slate-600">API Key</Label>
+        <Label className="text-xs font-medium text-slate-600">API Key{meta?.keyless ? <span className="text-slate-400 font-normal"> (optional)</span> : null}</Label>
         <Input
           type="password"
           value={form.apiKey}
@@ -753,12 +800,18 @@ function keyAndModelFields(
           className="text-sm h-8 font-mono"
         />
       </div>
+      )}
       <div className="space-y-1">
-        <Label className="text-xs font-medium text-slate-600">Model override <span className="text-slate-400 font-normal">(optional)</span></Label>
+        <Label className="text-xs font-medium text-slate-600">
+          Model{" "}
+          <span className="text-slate-400 font-normal">
+            {form.provider === "bedrock" || form.provider === "openai-compatible" ? "(required)" : "(optional)"}
+          </span>
+        </Label>
         <Input
           value={form.model}
           onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
-          placeholder="Leave blank to use default model"
+          placeholder={form.provider === "bedrock" ? "e.g. a Claude model ID from the Bedrock console" : "Leave blank to use default model"}
           className="text-sm h-8"
         />
       </div>

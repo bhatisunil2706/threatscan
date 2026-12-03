@@ -2,7 +2,8 @@ import { NextResponse } from "next/server"
 import { getToken } from "next-auth/jwt"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
-import { getAuthContext, isReadOnly } from "@/lib/auth/rbac"
+import { getAuthContext, isReadOnly, canAccessProject } from "@/lib/auth/rbac"
+import { refreshRiskScore } from "@/lib/analysis/persist"
 import { notifySlackForProject } from "@/lib/integrations/slack"
 import type { NextRequest } from "next/server"
 
@@ -37,15 +38,13 @@ export async function PATCH(
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   }
 
-  // Verify ownership via join
-  const threat = await prisma.threat.findFirst({
-    where: {
-      id: threatId,
-      threatModel: { project: { creatorId: token.id as string } },
-    },
+  // Anyone who can see the project (and isn't read-only) can update status, notes and assignee
+  const threat = await prisma.threat.findUnique({
+    where: { id: threatId },
+    include: { threatModel: { select: { projectId: true } } },
   })
 
-  if (!threat) {
+  if (!threat || !(await canAccessProject(authCtx, threat.threatModel.projectId))) {
     return NextResponse.json({ error: "Threat not found" }, { status: 404 })
   }
 
@@ -57,6 +56,10 @@ export async function PATCH(
       threatModel: { include: { project: true } },
     },
   })
+
+  if (parsed.data.mitigationStatus) {
+    await refreshRiskScore(updated.threatModelId)
+  }
 
   // Slack: notify on mitigation status change (fire-and-forget)
   if (parsed.data.mitigationStatus) {
@@ -87,17 +90,15 @@ export async function DELETE(
   const { threatId } = await params
 
   const threat = await prisma.threat.findFirst({
-    where: {
-      id: threatId,
-      isManual: true,
-      threatModel: { project: { creatorId: token.id as string } },
-    },
+    where: { id: threatId, isManual: true },
+    include: { threatModel: { select: { projectId: true } } },
   })
 
-  if (!threat) {
+  if (!threat || !(await canAccessProject(authCtx, threat.threatModel.projectId))) {
     return NextResponse.json({ error: "Threat not found or not manually added" }, { status: 404 })
   }
 
   await prisma.threat.delete({ where: { id: threatId } })
+  await refreshRiskScore(threat.threatModelId)
   return NextResponse.json({ success: true })
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getAuthContext, isAdmin, projectScopeFilter } from "@/lib/auth/rbac"
+import { COMPLIANCE_FRAMEWORKS, tagsForFramework } from "@/lib/analysis/compliance"
 import { MitigationStatus, RiskLevel, StrideCategory, Prisma } from "@prisma/client"
 
 export const dynamic = "force-dynamic"
@@ -19,6 +20,8 @@ export async function GET(req: NextRequest) {
   const projectIds      = searchParams.getAll("projectId")
   const threatModelIds  = searchParams.getAll("threatModelId")
   const assigneeId      = searchParams.get("assigneeId") || ""
+  const compliance      = searchParams.getAll("compliance")   // framework keys, e.g. "PCI-DSS", "GDPR"
+  const frameworks      = searchParams.getAll("framework")    // STRIDE | LINDDUN | AI
   const sortBy          = searchParams.get("sortBy") || "createdAt"
   const sortDir         = (searchParams.get("sortDir") || "desc") as "asc" | "desc"
   const page            = Math.max(1, parseInt(searchParams.get("page") || "1", 10))
@@ -74,6 +77,11 @@ export async function GET(req: NextRequest) {
   if (mitigationStatuses.length > 0) threatWhere.mitigationStatus  = { in: mitigationStatuses }
   if (assigneeId)                    threatWhere.assigneeId        = assigneeId
   if (threatModelIds.length > 0)     threatWhere.threatModelId     = { in: threatModelIds }
+  if (frameworks.length > 0)         threatWhere.framework         = { in: frameworks }
+  if (compliance.length > 0) {
+    const tags = compliance.flatMap((fw) => tagsForFramework(fw))
+    threatWhere.complianceTags = { hasSome: tags.length ? tags : ["__none__"] }
+  }
 
   // ── 3. Sort ───────────────────────────────────────────────────────────────────
   const validSortFields: Record<string, Prisma.ThreatOrderByWithRelationInput> = {
@@ -134,7 +142,7 @@ async function buildFilterMeta(accessibleProjectIds: string[] | undefined, selec
     ...(projectFilter ? { project: projectFilter } : {}),
   }
 
-  const [riskCounts, strideCounts, statusCounts, projects, threatModels] = await Promise.all([
+  const [riskCounts, strideCounts, statusCounts, projects, threatModels, frameworkCounts, complianceCounts] = await Promise.all([
     prisma.threat.groupBy({
       by: ["riskLevel"],
       where: { threatModel: threatModelFilter },
@@ -163,12 +171,28 @@ async function buildFilterMeta(accessibleProjectIds: string[] | undefined, selec
       select: { id: true, name: true, version: true, projectId: true },
       orderBy: [{ projectId: "asc" }, { createdAt: "desc" }],
     }),
+    prisma.threat.groupBy({
+      by: ["framework"],
+      where: { threatModel: threatModelFilter },
+      _count: true,
+    }),
+    Promise.all(
+      (Object.keys(COMPLIANCE_FRAMEWORKS) as Array<keyof typeof COMPLIANCE_FRAMEWORKS>).map(async (fw) => ({
+        value: fw,
+        label: COMPLIANCE_FRAMEWORKS[fw],
+        count: await prisma.threat.count({
+          where: { threatModel: threatModelFilter, complianceTags: { hasSome: tagsForFramework(fw) } },
+        }),
+      }))
+    ),
   ])
 
   return {
     riskLevels:         riskCounts.map((r) => ({ value: r.riskLevel, count: r._count })),
     strideCategories:   strideCounts.map((s) => ({ value: s.strideCategory, count: s._count })),
     mitigationStatuses: statusCounts.map((m) => ({ value: m.mitigationStatus, count: m._count })),
+    frameworks:         frameworkCounts.map((f) => ({ value: f.framework, count: f._count })),
+    compliance:         complianceCounts.filter((c) => c.count > 0),
     projects,
     threatModels:       threatModels.map((tm) => ({
       id: tm.id,

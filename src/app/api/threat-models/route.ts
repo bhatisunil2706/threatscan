@@ -2,9 +2,8 @@ import { NextResponse } from "next/server"
 import { getToken } from "next-auth/jwt"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
-import { runStrideAnalysis } from "@/lib/ai/stride"
+import { analyzeThreatModel } from "@/lib/analysis/run"
 import { getAuthContext, isReadOnly } from "@/lib/auth/rbac"
-import { notifySlackForProject } from "@/lib/integrations/slack"
 import { rateLimit, getClientIp } from "@/lib/rate-limit"
 import type { NextRequest } from "next/server"
 
@@ -116,82 +115,14 @@ export async function POST(req: NextRequest) {
   })
 
   try {
-    // Run AI analysis
-    const { result, provider } = await runStrideAnalysis({
-      systemDescription: modelData.systemDescription,
-      techStack: modelData.techStack,
-      dataClassification: modelData.dataClassification,
-      userRoles: modelData.userRoles,
-      externalDeps: modelData.externalDeps,
-      complianceReqs: modelData.complianceReqs,
-      deploymentModel: modelData.deploymentModel as Record<string, string>,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      networkTopology: modelData.networkTopology as any,
-      dataFlowDiagram: modelData.dataFlowDiagram,
-      architectureDiagram: modelData.architectureDiagram,
-      prdContent: modelData.prdContent,
-      authMechanisms: modelData.authMechanisms,
-    })
-
-    // Save threats to DB
-    await prisma.$transaction([
-      // Update threat model with results
-      prisma.threatModel.update({
-        where: { id: threatModel.id },
-        data: {
-          aiProvider: provider,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          strideAnalysis: result as any,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          trustBoundaries: result.trustBoundaries as any,
-          analysisStatus: "COMPLETED",
-        },
-      }),
-      // Create individual threat records
-      ...result.threats.map((t) =>
-        prisma.threat.create({
-          data: {
-            threatModelId: threatModel.id,
-            title: t.title,
-            description: t.description,
-            strideCategory: t.strideCategory,
-            affectedComponent: t.affectedComponent,
-            riskLevel: t.riskLevel,
-            likelihood: t.likelihood,
-            impact: t.impact,
-            mitigation: t.mitigation,
-          },
-        })
-      ),
-    ])
+    // Analyse the draft data-flow diagram built from the form (STRIDE engine).
+    // People can then review the diagram, confirm it and re-run with more engines.
+    await analyzeThreatModel(threatModel.id)
 
     const completed = await prisma.threatModel.findUnique({
       where: { id: threatModel.id },
       include: { threats: true },
     })
-
-    // Slack: analysis complete notification (fire-and-forget)
-    const criticalCount = result.threats.filter((t) => t.riskLevel === "CRITICAL").length
-    const highCount = result.threats.filter((t) => t.riskLevel === "HIGH").length
-    notifySlackForProject(prisma, projectId, {
-      event: "analysis_complete",
-      projectName: project.name,
-      threatCount: result.threats.length,
-      criticalCount,
-      highCount,
-    }).catch(() => {})
-    // Slack: individual critical threat alerts
-    if (criticalCount > 0) {
-      for (const t of result.threats.filter((t) => t.riskLevel === "CRITICAL")) {
-        notifySlackForProject(prisma, projectId, {
-          event: "critical_threat",
-          projectName: project.name,
-          threatTitle: t.title,
-          threatRisk: t.riskLevel,
-          threatComponent: t.affectedComponent,
-        }).catch(() => {})
-      }
-    }
 
     return NextResponse.json({ threatModel: completed }, { status: 201 })
   } catch (error) {
