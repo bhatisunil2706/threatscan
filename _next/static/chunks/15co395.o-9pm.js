@@ -1,1 +1,0 @@
-(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,55572,e=>{"use strict";var c=e.i(130087);e.i(81780),e.s([],617459),e.i(617459),e.s(["createInfoServices",()=>c.createInfoServices],55572)}]);
