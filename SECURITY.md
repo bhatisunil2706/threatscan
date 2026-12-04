@@ -13,6 +13,8 @@ Only the latest release receives security fixes. Watch the repository's releases
 
 ## How ThreatScan protects your data
 
+The full security design and threat model is in [docs/security.md](docs/security.md).
+
 | Area | Control |
 | --- | --- |
 | Access control | Five roles (Admin, Policy Manager, Security Champion, Developer, Read Only) are checked on every API route; Read Only accounts can't change projects, threat models, threats or integrations. Each user also has a project scope (whole organisation, own projects, or a custom list), checked on every project and threat-model request; only Admins bypass it. |
@@ -23,7 +25,7 @@ Only the latest release receives security fixes. Watch the repository's releases
 | Secrets | Organisation-wide integrations are visible only to Admins. AI keys, Git tokens, Bitbucket app passwords, webhook secrets, Jira tokens and SSO client secrets are masked in every API response; a masked value sent back keeps the stored one. |
 | Outbound requests | Jira, Slack and Git host URLs must be HTTPS and must not point at private, loopback, link-local or cloud-metadata addresses (SSRF protection). AI model server URLs may be private, because Ollama usually runs locally, but cloud-metadata addresses are refused. |
 | AI analysis | AI is optional: library mode needs no model. Threats come from the built-in library; the model can reject them and add at most six of its own, each tied to an element of the diagram. Every response must match a strict schema and is validated (one retry) before anything is stored. Analysis sends form answers and the diagram, and PR checks send file paths and detected signals, not the diff. Only repository diagrams send selected file contents (see "What is sent to the model" under Docs → AI Configuration). |
-| Rendering | Mermaid diagrams render in strict security mode, which sanitises the SVG; React's raw-HTML escape hatch (`dangerouslySetInnerHTML`) is not used anywhere. |
+| Rendering | Mermaid diagrams render in strict security mode, which sanitises the SVG; React's raw-HTML escape hatch (`dangerouslySetInnerHTML`) is not used anywhere. CSV exports neutralise formula injection. |
 | Browser hardening | Content Security Policy (`default-src 'self'`, `frame-ancestors 'self'`, `form-action 'self'`), HSTS, `X-Frame-Options`, `nosniff`, a strict referrer policy and a restrictive permissions policy. |
 | Supply chain | CI runs type checks, unit tests, the engine evaluation, a production build and database migrations on every pull request; Dependabot keeps npm packages and GitHub Actions current. |
 | Operations | The Docker image runs as a non-root user; Docker Compose binds Postgres to localhost only. |
@@ -52,5 +54,6 @@ Contributions on any of these are very welcome; see [CONTRIBUTING.md](CONTRIBUTI
   open sign-up.
 - Serve ThreatScan over HTTPS only, and set `TRUSTED_PROXY_HOPS` to the number of reverse proxies in front of it.
 - Change the default database password (`POSTGRES_PASSWORD`) and never expose Postgres to the internet.
-- Use a webhook secret for every Git host integration, and give Git tokens read-only scopes.
+- Use a webhook secret for every Git host integration, and give Git tokens read access to code plus permission to
+  comment on pull requests (for PR checks), nothing more.
 - Run a single app instance, or put a shared rate limiter in front of several.

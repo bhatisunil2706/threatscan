@@ -6,6 +6,13 @@ import type { NextRequest } from "next/server"
 export const dynamic = 'force-dynamic'
 
 // GET /api/projects/[id]/export?format=json|csv
+
+/** A quoted CSV cell. Text that a spreadsheet would run as a formula (=, +, -, @, tab, CR) gets a leading quote. */
+function csvText(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+  return `"${safe.replace(/"/g, '""')}"`
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -45,13 +52,13 @@ export async function GET(
     const rows = [
       ["Title", "STRIDE Category", "Affected Component", "Risk Level", "Likelihood", "Impact", "Mitigation", "Status"],
       ...threats.map((t) => [
-        `"${t.title.replace(/"/g, '""')}"`,
+        csvText(t.title),
         t.strideCategory,
-        `"${t.affectedComponent.replace(/"/g, '""')}"`,
+        csvText(t.affectedComponent),
         t.riskLevel,
         t.likelihood,
         t.impact,
-        `"${t.mitigation.replace(/"/g, '""')}"`,
+        csvText(t.mitigation),
         t.mitigationStatus,
       ]),
     ]

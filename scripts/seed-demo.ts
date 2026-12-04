@@ -82,7 +82,7 @@ const SYSTEMS: DemoSystem[] = [
     stale: ["New services: Fraud Scoring Service (Background Worker)", "New external dependencies: Sift"],
     repo: {
       provider: "github",
-      repo: "acme/payments-api",
+      repo: "northwind/payments-api",
       checks: [
         { pr: 142, title: "Add refund approval endpoint for admins", verdict: "REQUIRED", signals: ["auth_changes", "new_api_endpoint", "processes_payments"], reasons: ["Adds a privileged refund endpoint that moves money.", "Changes role checks in the admin middleware."] },
         { pr: 139, title: "Fix typo in receipt email template", verdict: "NOT_REQUIRED", signals: [], reasons: ["Only templates and copy changed."] },
@@ -182,7 +182,8 @@ async function main() {
   }
 
   for (const [i, s] of SYSTEMS.entries()) {
-    const createdAt = new Date(Date.now() - (14 - i * 4) * DAY)
+    // Spread over the last two months so trend charts have a history
+    const createdAt = new Date(Date.now() - [58, 40, 24][i % 3] * DAY)
     const project = await prisma.project.create({
       data: {
         name: s.name,
@@ -241,6 +242,7 @@ async function main() {
     const threats = await prisma.threat.findMany({ where: { threatModelId: tm.id }, orderBy: [{ riskScore: "desc" }, { fingerprint: "asc" }] })
     const resolved = Math.round(threats.length * s.progress)
     for (const [k, t] of threats.entries()) {
+      const found = new Date(createdAt.getTime() + (Date.now() - createdAt.getTime()) * Math.pow(((k * 37) % 100) / 100, 1.6))
       const status =
         k < resolved && k % 7 !== 3
           ? "RESOLVED"
@@ -255,7 +257,9 @@ async function main() {
           mitigationStatus: status,
           assigneeId: k % 3 === 0 ? admin.id : null,
           mitigationNotes: status === "RESOLVED" ? "Fixed and verified in staging." : null,
-          updatedAt: new Date(createdAt.getTime() + (k % 10) * DAY),
+          // Found at different times since the model was created (more of them early on), so trends have a shape
+          createdAt: found,
+          updatedAt: new Date(Math.min(Date.now(), found.getTime() + (k % 10) * DAY)),
         },
       })
     }
