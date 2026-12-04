@@ -1,0 +1,87 @@
+# Production overrides: HTTPS via Caddy, encrypted daily backups, hardened containers, no published app or
+# database ports.
+#   cp .env.example .env   # set the values in the "Production" section, and NEXTAUTH_SECRET
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp"]
+
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    command: ["postgres", "-c", "password_encryption=scram-sha-256",
+              "-c", "log_connections=on", "-c", "log_disconnections=on"]
+    ports: !reset []
+
+  # One-shot: applies database migrations, then exits. The app starts only after it succeeds.
+  migrate:
+    <<: *hardening
+    build:
+      context: .
+      target: builder
+    command: ["npx", "--no-install", "prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: postgresql://threatscan:${POSTGRES_PASSWORD}@postgres:5432/threatscan?schema=public
+      HOME: /tmp
+      npm_config_cache: /tmp/.npm
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    <<: *hardening
+    tmpfs: ["/tmp", "/app/.next/cache"]
+    ports: !reset []
+    expose: ["3000"]
+    environment:
+      - DATABASE_URL=postgresql://threatscan:${POSTGRES_PASSWORD}@postgres:5432/threatscan?schema=public
+      - NEXTAUTH_URL=https://${DOMAIN:?DOMAIN is required, e.g. threatscan.example.com}
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:?NEXTAUTH_SECRET is required (openssl rand -base64 32)}
+      - AUTH_TRUST_HOST=true
+      # Caddy replaces any client-supplied X-Forwarded-For, so exactly one proxy hop is trusted.
+      - TRUSTED_PROXY_HOPS=1
+      - NODE_ENV=production
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN is required, e.g. threatscan.example.com}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL is required}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app]
+    restart: unless-stopped
+
+  backup:
+    image: postgres:16-alpine
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: threatscan
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: threatscan
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?BACKUP_PASSPHRASE is required}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+    volumes:
+      - ./deploy/backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,22 @@
+{
+	email {$ACME_EMAIL}
+	servers {
+		# Caddy replaces any client-supplied X-Forwarded-For, so the app sees Caddy's view of the client IP
+		# (TRUSTED_PROXY_HOPS=1).
+		protocols h1 h2 h3
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header -Server
+	# Webhook bodies are small JSON; requirement documents are capped at 10 MB by the app.
+	request_body {
+		max_size 12MB
+	}
+	reverse_proxy app:3000
+	log {
+		output stdout
+		format json
+	}
+}

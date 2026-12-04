@@ -4,10 +4,23 @@
 
 ThreatScan turns a description of your system into a data-flow diagram, lets your team confirm it, and then analyses every element against a curated threat library: STRIDE for application security, LINDDUN for privacy, and OWASP Top 10 for LLM Applications / MITRE ATLAS for AI. An AI model reviews the candidates and makes them specific to your system; findings carry CWE, CAPEC and compliance references. Pull-request checks and architecture-drift alerts keep the model current as the code changes.
 
-[![CI](https://github.com/bhatisunil2706/threatscan/actions/workflows/ci.yml/badge.svg)](https://github.com/bhatisunil2706/threatscan/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![CI](https://github.com/bhatisunil2706/threatscan/actions/workflows/ci.yml/badge.svg)](https://github.com/bhatisunil2706/threatscan/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/demo-live-2ea44f.svg)](https://bhatisunil2706.github.io/threatscan/)
 
-![Data-flow diagram editor](docs/images/dfd-editor.png)
+**[▶ Try the live demo](https://bhatisunil2706.github.io/threatscan/)**: the real interface with sample data for a fictional company. No sign-up; read-only.
+
+![ThreatScan dashboard](docs/images/dashboard.png)
+
+[![Watch the 30-second tour](docs/images/video-poster.jpg)](https://bhatisunil2706.github.io/threatscan/threatscan-demo.mp4)
+
+## Why ThreatScan
+
+- **Diagram first, not chat first.** Threats are tied to the elements and flows of a data-flow diagram your team has confirmed, so every finding says *where* the risk is, and re-runs are repeatable.
+- **Security, privacy and AI in one model.** STRIDE, LINDDUN and the OWASP Top 10 for LLM Applications / MITRE ATLAS run side by side on the same diagram.
+- **AI optional, never in charge.** A curated library proposes every threat; a model of your choice (or none) reviews and sharpens them through validated, structured output.
+- **Keeps up with the code.** PR checks and architecture-drift alerts tell you when a threat model needs another look.
+- **Self-hosted.** Your architecture and weaknesses stay on your infrastructure. See [SECURITY.md](SECURITY.md) and [docs/security.md](docs/security.md).
 
 ## Features
 
@@ -26,7 +39,16 @@ ThreatScan turns a description of your system into a data-flow diagram, lets you
 - **Your choice of model.** OpenAI, Anthropic, GitHub Copilot, Amazon Bedrock, Ollama or any OpenAI-compatible server. Self-hosted end to end if you want.
 - **Team workflow.** Five roles with organisation-wide, own-projects or custom scope; comments, assignees, Slack and Jira; PDF, CSV and JSON reports; light and dark mode.
 
-![Threat model](docs/images/threat-model.png)
+<table>
+  <tr>
+    <td><img src="docs/images/dfd.png" alt="Data-flow diagram editor with trust zones"></td>
+    <td><img src="docs/images/threats.png" alt="Threats for an AI support assistant, with CWE and CAPEC"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/issues.png" alt="Issues across all projects"></td>
+    <td><img src="docs/images/diagrams.png" alt="Architecture diagram generated from a repository"></td>
+  </tr>
+</table>
 
 ## Quick start
 
@@ -41,11 +63,14 @@ npm run dev
 
 Open http://localhost:3000 and **register. The first account becomes the Admin**; after that, sign-up is closed unless you enable it.
 
-To explore with sample data (three systems covering STRIDE, LINDDUN and AI, no AI key needed):
+To explore with sample data (three systems covering STRIDE, LINDDUN and AI, no AI key needed), run
+`./setup.sh --demo`, or after registering:
 
 ```bash
-npm run seed:demo
+npm run seed:demo        # --reset to recreate the demo projects
 ```
+
+The demo projects belong to the first Admin (or `SEED_ADMIN_EMAIL`), and only projects named `Demo: …` are ever removed.
 
 Then connect an AI provider under **Integrations → AI Provider**. Manual steps and troubleshooting are in [SETUP_GUIDE.md](SETUP_GUIDE.md).
 
@@ -78,15 +103,22 @@ Settings live in `.env` (see [.env.example](.env.example)). Integrations and AI 
 2. In the Git host, add a webhook to `https://<your-host>/api/webhooks/git/<github|gitlab|bitbucket>` with that secret, for pull/merge request and push events.
 3. On a project, link the repository under **Repositories** and choose which threat model to flag on drift. Without webhooks, use **Check now**.
 
-## Deployment
-
-`docker compose up -d` runs PostgreSQL and the app (port 3000). Apply migrations before the first start, from a machine with the repository:
+## Production
 
 ```bash
-DATABASE_URL="postgresql://threatscan:<password>@<db-host>:5432/threatscan" npx prisma migrate deploy
+cp .env.example .env      # set NEXTAUTH_SECRET and the values in the "Production" section
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
-In production, set a strong `NEXTAUTH_SECRET` and `POSTGRES_PASSWORD`, put the app behind HTTPS, and set `TRUSTED_PROXY_HOPS`. See [SECURITY.md](SECURITY.md) for hardening notes.
+This adds Caddy with automatic HTTPS for `DOMAIN`, runs database migrations in a one-shot container before the app
+starts, keeps the app and database off the public network, runs containers read-only with all capabilities dropped,
+and takes daily GPG-encrypted database backups into `./backups`. Startup refuses to continue without
+`POSTGRES_PASSWORD`, `NEXTAUTH_SECRET`, `DOMAIN`, `ACME_EMAIL` and `BACKUP_PASSPHRASE`. Keep the backup passphrase
+somewhere other than the server: the backups contain your threat models and integration credentials.
+
+For a plain setup, `docker compose up -d` runs PostgreSQL and the app on port 3000; apply migrations first with
+`DATABASE_URL=... npx prisma migrate deploy`. Put it behind HTTPS and set `TRUSTED_PROXY_HOPS` to the number of
+proxies in front of it.
 
 ## Project layout
 
@@ -101,6 +133,9 @@ In production, set a strong `NEXTAUTH_SECRET` and `POSTGRES_PASSWORD`, put the a
 | `src/app/(docs)/` | In-app documentation (`/docs`) |
 | `prisma/` | Schema and migrations |
 | `scripts/` | Demo seed, golden-model evaluation |
+| `demo/` | Builds the static live demo and the tour video from a recording of the real app |
+| `deploy/` | Caddyfile and backup script for `docker-compose.prod.yml` |
+| `docs/` | Security design and threat model, colour palette, screenshots |
 
 ## Development
 
@@ -112,11 +147,21 @@ npm run lint
 npm run build
 ```
 
+- **Update the live demo and tour video:** see [demo/README.md](demo/README.md).
+
 ![Dashboard in dark mode](docs/images/dashboard-dark.png)
 
 ## Contributing
 
 Contributions are welcome, especially threat-library patterns, golden threat models and integrations. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
+## Security
+
+Report vulnerabilities privately through [GitHub's private reporting](https://github.com/bhatisunil2706/threatscan/security/advisories/new). How ThreatScan protects your data, and its known limitations, are in [SECURITY.md](SECURITY.md); the full design is in [docs/security.md](docs/security.md).
+
+## Project status
+
+ThreatScan is young and moving fast. The analysis engine, threat library and integrations are covered by unit tests and a golden-model evaluation in CI, but there has been no independent penetration test yet, and the [known limitations](SECURITY.md#known-limitations) matter for production use. Threat-library content is written by the project from public sources (CWE, CAPEC, OWASP, MITRE ATLAS, LINDDUN); review findings before relying on them.
 
 ## License
 
