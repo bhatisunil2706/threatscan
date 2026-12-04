@@ -1,8 +1,9 @@
 "use client"
 
 import Link from "next/link"
+import { LogoMark } from "@/components/brand/Logo"
 import { usePathname } from "next/navigation"
-import { Shield, ExternalLink } from "lucide-react"
+import { ExternalLink } from "lucide-react"
 
 const NAV = [
   { href: "/docs",                    label: "Welcome" },
@@ -27,8 +28,9 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
       {/* ── Top header ── */}
       <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur">
         <div className="max-w-screen-xl mx-auto px-4 h-14 flex items-center justify-between">
-          <Link href="/docs" className="flex items-center gap-2 text-blue-600 font-semibold text-lg">
-            <Shield className="w-5 h-5" />
+          <Link href="/docs" className="flex items-center gap-2 text-slate-900 dark:text-white font-semibold text-lg">
+            <LogoMark className="w-6 h-6 dark:hidden" />
+            <LogoMark tone="dark" className="w-6 h-6 hidden dark:block" />
             ThreatScan <span className="text-slate-400 font-normal text-sm ml-1">Docs</span>
           </Link>
           <Link

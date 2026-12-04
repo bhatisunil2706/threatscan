@@ -554,9 +554,9 @@ export default function IntegrationsPage() {
           )}
 
           <InfoBox title="How it works">
-            <p>• API keys are stored encrypted in the database — never in source code.</p>
-            <p>• A provider connected here <strong>always takes priority</strong> over server environment variables.</p>
-            <p>• If no provider is connected, ThreatScan falls back to <code className="bg-slate-100 px-0.5 rounded">OPENAI_API_KEY</code>, <code className="bg-slate-100 px-0.5 rounded">ANTHROPIC_API_KEY</code>, or <code className="bg-slate-100 px-0.5 rounded">GITHUB_COPILOT_TOKEN</code> env vars.</p>
+            <p>• API keys are stored in the database (not encrypted at rest yet) and are never shown again after saving.</p>
+            <p>• Only Admins can see or change this setting.</p>
+            <p>• If no provider is connected, analysis runs on the built-in threat library without AI.</p>
           </InfoBox>
         </CardContent>
       </Card>
