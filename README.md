@@ -1,4 +1,9 @@
-# ThreatScan
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-lockup-dark.svg">
+    <img src="docs/images/logo-lockup.svg" alt="ThreatScan" width="330">
+  </picture>
+</h1>
 
 **Open-source, diagram-first threat modeling for application security, privacy and AI systems.**
 

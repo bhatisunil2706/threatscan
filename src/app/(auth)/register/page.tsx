@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { LogoMark } from "@/components/brand/Logo"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -65,6 +66,7 @@ export default function RegisterPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-50">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
+          <LogoMark className="mb-2 h-12 w-12" />
           <CardTitle className="text-2xl font-bold">Create an account</CardTitle>
           <CardDescription>
             Enter your details to get started with ThreatScan

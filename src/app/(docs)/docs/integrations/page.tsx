@@ -86,7 +86,7 @@ export default function IntegrationsDocsPage() {
             </Steps>
             <Note>
               To generate a Jira API token, go to <strong>id.atlassian.com → Security → API tokens</strong>.
-              The token is stored encrypted; only masked characters are shown after saving.
+              The token is stored in the database (not encrypted at rest yet); only masked characters are shown after saving.
             </Note>
           </DocSubSection>
 
@@ -215,7 +215,7 @@ export default function IntegrationsDocsPage() {
                 />
               </Step>
               <Step number={5} title="Save">
-                Click <strong>Save Settings</strong>. The configuration is stored encrypted in the database.
+                Click <strong>Save Settings</strong>. The configuration is stored in the database; secrets are masked after saving.
               </Step>
               <Step number={6} title="Restart the server">
                 SSO requires a server restart to activate. See <a href="#sso-restart" className="text-blue-600 hover:underline">Activation &amp; restart</a> below.

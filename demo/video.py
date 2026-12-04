@@ -51,11 +51,12 @@ CAPTION_JS = """
 """
 
 CARD_HTML = """<html><body style="margin:0;width:1280px;height:720px;display:flex;align-items:center;justify-content:center;
-background:linear-gradient(135deg,#0f172a 0%,#1e293b 60%,#134e4a 100%);font-family:'Geist Variable',system-ui,sans-serif;color:#fff">
+background:#10162a;font-family:'Geist Variable',system-ui,sans-serif;color:#fff">
 <div style="text-align:center">
-<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round"
- stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2
- 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+<svg width="96" height="96" viewBox="0 0 64 64"><path d="M6 20V10a4 4 0 0 1 4-4h10M44 6h10a4 4 0 0 1 4 4v10M58 44v10a4 4 0 0 1-4 4H44M20 58H10a4 4 0 0 1-4-4V44"
+ fill="none" stroke="#8da4ef" stroke-width="5" stroke-linecap="round"/><path d="M21 24h22M21 24l11 18M43 24 32 42" stroke="#8da4ef"
+ stroke-width="3.2" stroke-linecap="round"/><circle cx="21" cy="24" r="5.5" fill="#8da4ef"/><circle cx="32" cy="42" r="5.5"
+ fill="#8da4ef"/><circle cx="43" cy="24" r="6.5" fill="#f0703f"/></svg>
 <div style="font-size:64px;font-weight:700;letter-spacing:-1px;margin-top:10px">%TITLE%</div>
 <div style="font-size:26px;opacity:.85;margin-top:12px">%SUB%</div>
 <div style="font-size:20px;opacity:.6;margin-top:28px">%FOOT%</div></div></body></html>"""

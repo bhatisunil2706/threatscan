@@ -1,6 +1,7 @@
 "use client"
 
 import { useSession, signOut } from "next-auth/react"
+import { Logo } from "@/components/brand/Logo"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -13,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Shield, LayoutDashboard, FolderKanban, Settings, LogOut, Sun, Moon, UserCog, Plug, ShieldCheck, BookOpen, ShieldAlert, GitBranch } from "lucide-react"
+import { LayoutDashboard, FolderKanban, Settings, LogOut, Sun, Moon, UserCog, Plug, ShieldCheck, BookOpen, ShieldAlert, GitBranch } from "lucide-react"
 import { useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
 
@@ -102,9 +103,8 @@ export default function DashboardLayout({
       {/* Sidebar */}
       <aside className="w-64 border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)]">
         <div className="flex h-16 items-center border-b border-[var(--sidebar-border)] px-6 text-white">
-          <Link href="/dashboard" className="flex items-center gap-2 font-bold text-xl">
-            <Shield className="h-6 w-6 text-[#8da4ef]" />
-            <span>ThreatScan</span>
+          <Link href="/dashboard" aria-label="ThreatScan home">
+            <Logo tone="dark" className="text-xl" />
           </Link>
         </div>
         <nav className="space-y-1 p-4">
