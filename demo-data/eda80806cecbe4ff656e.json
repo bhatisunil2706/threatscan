@@ -1,0 +1,1 @@
+{"credentials": {"id": "credentials", "name": "credentials", "type": "credentials", "signinUrl": "https://threatscan.northwind.example/api/auth/signin/credentials", "callbackUrl": "https://threatscan.northwind.example/api/auth/callback/credentials"}}

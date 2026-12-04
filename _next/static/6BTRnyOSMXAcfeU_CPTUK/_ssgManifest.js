@@ -1,0 +1,1 @@
+self.__SSG_MANIFEST=new Set(["\u002Fdashboard\u002Fprojects\u002F[id]","\u002Fdashboard\u002Fprojects\u002F[id]\u002Fdiagrams","\u002Fdashboard\u002Fprojects\u002F[id]\u002Fthreat-models\u002F[tmId]\u002Fdfd","\u002Fdashboard\u002Fprojects\u002F[id]\u002Fthreat-models\u002Fnew"]);self.__SSG_MANIFEST_CB&&self.__SSG_MANIFEST_CB()
